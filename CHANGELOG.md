@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.0.0 - 2026-12-30 - 05:25: 3 mudanças
+- Suporte a feriados nacionais do Brasil e exceções em agendamentos e linguagem natural
+  - Reconhecimento de datas festivas (ex.: `no reveillon`, `no natal`, `na páscoa`, `no carnaval`, `em tiradentes`)
+  - Exceções em recorrências via texto (`menos nos feriados`, `exceto natal`, `exceto sexta`, `menos dia 25/12`) e pelo modal de agendamento
+  - Correção do suporte a dias abreviados (`seg`, `qua`, `sex`) no parser Android
+- Destaque visual em roxo para feriados no calendário, lista de feriados do mês e banner no painel do dia
+- Atualização sincronizada da versão para `4.0.0`
+
 ## 3.1.0 - 2026-12-29 - 08:11: 2 mudanças
 - Aumento do tamanho dos dias no calendário para exibir mais indicadores de tarefas
   - Células ampliadas para 58px/dp com espaçamento balanceado

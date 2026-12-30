@@ -323,6 +323,10 @@ public final class Tarefas {
         Integer month = null;
         List<Integer> days = null;
         String anchor = null;
+        boolean excludeHolidays = false;
+        List<Integer> excludedWeekdays = null;
+        List<String> excludedDates = null;
+        String holidayKey = null;
 
         RecurrenceSpec copy() {
             RecurrenceSpec r = new RecurrenceSpec();
@@ -333,7 +337,17 @@ public final class Tarefas {
             r.month = month;
             r.days = days != null ? new ArrayList<>(days) : null;
             r.anchor = anchor;
+            r.excludeHolidays = excludeHolidays;
+            r.excludedWeekdays = excludedWeekdays != null ? new ArrayList<>(excludedWeekdays) : null;
+            r.excludedDates = excludedDates != null ? new ArrayList<>(excludedDates) : null;
+            r.holidayKey = holidayKey;
             return r;
+        }
+
+        boolean hasExceptions() {
+            return excludeHolidays
+                || (excludedWeekdays != null && !excludedWeekdays.isEmpty())
+                || (excludedDates != null && !excludedDates.isEmpty());
         }
 
         JSONObject toJson() throws JSONException {
@@ -349,6 +363,18 @@ public final class Tarefas {
                 obj.put("days", arr);
             }
             if (anchor != null && !anchor.isEmpty()) obj.put("anchor", anchor);
+            if (excludeHolidays) obj.put("excludeHolidays", true);
+            if (excludedWeekdays != null && !excludedWeekdays.isEmpty()) {
+                JSONArray arr = new JSONArray();
+                for (Integer d : excludedWeekdays) arr.put(d);
+                obj.put("excludedWeekdays", arr);
+            }
+            if (excludedDates != null && !excludedDates.isEmpty()) {
+                JSONArray arr = new JSONArray();
+                for (String ds : excludedDates) arr.put(ds);
+                obj.put("excludedDates", arr);
+            }
+            if (holidayKey != null && !holidayKey.isEmpty()) obj.put("holidayKey", holidayKey);
             return obj;
         }
 
@@ -375,6 +401,31 @@ public final class Tarefas {
             }
             String anc = obj.optString("anchor", "");
             r.anchor = anc.isEmpty() ? null : anc;
+            r.excludeHolidays = obj.optBoolean("excludeHolidays", false);
+            if (obj.has("excludedWeekdays") && !obj.isNull("excludedWeekdays")) {
+                JSONArray arr = obj.optJSONArray("excludedWeekdays");
+                if (arr != null && arr.length() > 0) {
+                    r.excludedWeekdays = new ArrayList<>();
+                    for (int i = 0; i < arr.length(); i++) {
+                        int d = arr.optInt(i, -1);
+                        if (d >= 0 && d <= 6 && !r.excludedWeekdays.contains(d)) r.excludedWeekdays.add(d);
+                    }
+                    Collections.sort(r.excludedWeekdays);
+                }
+            }
+            if (obj.has("excludedDates") && !obj.isNull("excludedDates")) {
+                JSONArray arr = obj.optJSONArray("excludedDates");
+                if (arr != null && arr.length() > 0) {
+                    r.excludedDates = new ArrayList<>();
+                    for (int i = 0; i < arr.length(); i++) {
+                        String ds = arr.optString(i, "").trim();
+                        if (ds.matches("\\d{4}-\\d{2}-\\d{2}") && !r.excludedDates.contains(ds)) r.excludedDates.add(ds);
+                    }
+                    Collections.sort(r.excludedDates);
+                }
+            }
+            String hk = obj.optString("holidayKey", "");
+            r.holidayKey = hk.isEmpty() ? null : hk;
             return r;
         }
     }
@@ -676,7 +727,167 @@ public final class Tarefas {
             return toDateStr(cand);
         }
 
-        static String nextOccurrenceDate(String currentDateStr, RecurrenceSpec rec) {
+        static final class HolidayInfo {
+            final String dateStr;
+            final String name;
+            final boolean isNational;
+            final String key;
+
+            HolidayInfo(String dateStr, String name, boolean isNational, String key) {
+                this.dateStr = dateStr;
+                this.name = name;
+                this.isNational = isNational;
+                this.key = key;
+            }
+        }
+
+        private static final Map<Integer, Map<String, HolidayInfo>> HOLIDAY_CACHE = new HashMap<>();
+
+        static String computeEasterDate(int year) {
+            int a = year % 19;
+            int b = year / 100;
+            int c = year % 100;
+            int d = b / 4;
+            int e = b % 4;
+            int f = (b + 8) / 25;
+            int g = (b - f + 1) / 3;
+            int h = (19 * a + b - d - g + 15) % 30;
+            int i = c / 4;
+            int k = c % 4;
+            int l = (32 + 2 * e + 2 * i - h - k) % 7;
+            int m = (a + 11 * h + 22 * l) / 451;
+            int month = (h + l - 7 * m + 114) / 31;
+            int day = ((h + l - 7 * m + 114) % 31) + 1;
+            return year + "-" + pad2(month) + "-" + pad2(day);
+        }
+
+        static Map<String, HolidayInfo> getBrazilHolidaysForYear(int year) {
+            Map<String, HolidayInfo> cached = HOLIDAY_CACHE.get(year);
+            if (cached != null) return cached;
+            Map<String, HolidayInfo> map = new LinkedHashMap<>();
+            String y = String.valueOf(year);
+            String easter = computeEasterDate(year);
+            map.put(y + "-01-01", new HolidayInfo(y + "-01-01", "Confraternização Universal", true, "ano_novo"));
+            String carnSeg = addDays(easter, -48);
+            String carnTer = addDays(easter, -47);
+            String sextaSanta = addDays(easter, -2);
+            String corpus = addDays(easter, 60);
+            map.put(carnSeg, new HolidayInfo(carnSeg, "Carnaval (Segunda)", false, "carnaval_seg"));
+            map.put(carnTer, new HolidayInfo(carnTer, "Carnaval", false, "carnaval"));
+            map.put(sextaSanta, new HolidayInfo(sextaSanta, "Sexta-feira Santa", true, "sexta_santa"));
+            map.put(easter, new HolidayInfo(easter, "Páscoa", false, "pascoa"));
+            map.put(y + "-04-21", new HolidayInfo(y + "-04-21", "Tiradentes", true, "tiradentes"));
+            map.put(y + "-05-01", new HolidayInfo(y + "-05-01", "Dia do Trabalho", true, "dia_trabalho"));
+            map.put(corpus, new HolidayInfo(corpus, "Corpus Christi", false, "corpus_christi"));
+            map.put(y + "-09-07", new HolidayInfo(y + "-09-07", "Independência do Brasil", true, "independencia"));
+            map.put(y + "-10-12", new HolidayInfo(y + "-10-12", "Nossa Sra. Aparecida", true, "aparecida"));
+            map.put(y + "-11-02", new HolidayInfo(y + "-11-02", "Finados", true, "finados"));
+            map.put(y + "-11-15", new HolidayInfo(y + "-11-15", "Proclamação da República", true, "republica"));
+            map.put(y + "-11-20", new HolidayInfo(y + "-11-20", "Consciência Negra", true, "consciencia_negra"));
+            map.put(y + "-12-25", new HolidayInfo(y + "-12-25", "Natal", true, "natal"));
+            HOLIDAY_CACHE.put(year, map);
+            return map;
+        }
+
+        static HolidayInfo getHolidayInfo(String dateStr) {
+            if (dateStr == null || dateStr.length() < 10) return null;
+            try {
+                int y = Integer.parseInt(dateStr.substring(0, 4));
+                return getBrazilHolidaysForYear(y).get(dateStr);
+            } catch (NumberFormatException ignored) {
+                return null;
+            }
+        }
+
+        static boolean isHoliday(String dateStr) {
+            HolidayInfo info = getHolidayInfo(dateStr);
+            return info != null && info.isNational;
+        }
+
+        static List<HolidayInfo> getHolidaysInMonth(int year, int month0) {
+            String prefix = year + "-" + pad2(month0 + 1) + "-";
+            List<HolidayInfo> list = new ArrayList<>();
+            for (HolidayInfo info : getBrazilHolidaysForYear(year).values()) {
+                if (info.dateStr.startsWith(prefix)) list.add(info);
+            }
+            Collections.sort(list, Comparator.comparing(h -> h.dateStr));
+            return list;
+        }
+
+        static String getNamedDateForYear(String key, int year) {
+            if (key == null) return null;
+            String y = String.valueOf(year);
+            switch (key) {
+                case "reveillon": return y + "-12-31";
+                case "vespera_natal": return y + "-12-24";
+                case "ano_novo": return y + "-01-01";
+                case "carnaval_seg": return addDays(computeEasterDate(year), -48);
+                case "carnaval": return addDays(computeEasterDate(year), -47);
+                case "cinzas": return addDays(computeEasterDate(year), -46);
+                case "sexta_santa": return addDays(computeEasterDate(year), -2);
+                case "pascoa": return computeEasterDate(year);
+                case "tiradentes": return y + "-04-21";
+                case "dia_trabalho": return y + "-05-01";
+                case "corpus_christi": return addDays(computeEasterDate(year), 60);
+                case "sao_joao": return y + "-06-24";
+                case "independencia": return y + "-09-07";
+                case "aparecida": return y + "-10-12";
+                case "finados": return y + "-11-02";
+                case "republica": return y + "-11-15";
+                case "consciencia_negra": return y + "-11-20";
+                case "natal": return y + "-12-25";
+                default: return null;
+            }
+        }
+
+        static String getNamedDateLabel(String key) {
+            if (key == null) return "";
+            switch (key) {
+                case "reveillon": return "Réveillon";
+                case "vespera_natal": return "Véspera de Natal";
+                case "ano_novo": return "Ano Novo";
+                case "carnaval_seg": return "Carnaval (Segunda)";
+                case "carnaval": return "Carnaval";
+                case "cinzas": return "Quarta-feira de Cinzas";
+                case "sexta_santa": return "Sexta-feira Santa";
+                case "pascoa": return "Páscoa";
+                case "tiradentes": return "Tiradentes";
+                case "dia_trabalho": return "Dia do Trabalho";
+                case "corpus_christi": return "Corpus Christi";
+                case "sao_joao": return "São João";
+                case "independencia": return "Independência do Brasil";
+                case "aparecida": return "Nossa Sra. Aparecida";
+                case "finados": return "Finados";
+                case "republica": return "Proclamação da República";
+                case "consciencia_negra": return "Consciência Negra";
+                case "natal": return "Natal";
+                default: return key;
+            }
+        }
+
+        static String nextNamedDate(String key, Calendar refCal) {
+            Calendar base = refCal != null ? refCal : Calendar.getInstance();
+            String today = toDateStr(base);
+            int y = base.get(Calendar.YEAR);
+            String cand = getNamedDateForYear(key, y);
+            if (cand == null) return null;
+            if (cand.compareTo(today) < 0) {
+                cand = getNamedDateForYear(key, y + 1);
+            }
+            return cand;
+        }
+
+        static boolean isDateExcluded(String dateStr, RecurrenceSpec rec) {
+            if (dateStr == null || rec == null) return false;
+            if (rec.excludeHolidays && isHoliday(dateStr)) return true;
+            if (rec.excludedDates != null && rec.excludedDates.contains(dateStr)) return true;
+            if (rec.excludedWeekdays != null && !rec.excludedWeekdays.isEmpty()) {
+                if (rec.excludedWeekdays.contains(getDow(dateStr))) return true;
+            }
+            return false;
+        }
+
+        private static String rawNextOccurrenceDate(String currentDateStr, RecurrenceSpec rec) {
             String base = currentDateStr != null ? currentDateStr : todayStr();
             if (rec == null || rec.type == null) return base;
             switch (rec.type) {
@@ -735,6 +946,10 @@ public final class Tarefas {
                     Calendar cal = parseDateCal(base);
                     if (cal == null) cal = Calendar.getInstance();
                     int y = cal.get(Calendar.YEAR) + 1;
+                    if (rec.holidayKey != null && !rec.holidayKey.isEmpty()) {
+                        String named = getNamedDateForYear(rec.holidayKey, y);
+                        if (named != null) return named;
+                    }
                     int m = rec.month != null ? rec.month : cal.get(Calendar.MONTH);
                     int d = rec.dayOfMonth != null ? rec.dayOfMonth : cal.get(Calendar.DAY_OF_MONTH);
                     int maxD = daysInMonth(y, m);
@@ -747,66 +962,123 @@ public final class Tarefas {
             }
         }
 
+        static String nextOccurrenceDate(String currentDateStr, RecurrenceSpec rec) {
+            String base = currentDateStr != null ? currentDateStr : todayStr();
+            if (rec == null || rec.type == null) return base;
+            String cand = rawNextOccurrenceDate(base, rec);
+            if (!rec.hasExceptions()) return cand;
+            int guard = 0;
+            while (guard < 60 && cand != null && isDateExcluded(cand, rec)) {
+                String next = rawNextOccurrenceDate(cand, rec);
+                if (next == null || next.compareTo(cand) <= 0) break;
+                cand = next;
+                guard++;
+            }
+            return cand != null ? cand : base;
+        }
+
         static String getRecurrenceLabel(RecurrenceSpec rec) {
             if (rec == null || rec.type == null || rec.type.isEmpty()) return null;
-            if ("week_start".equals(rec.anchor)) return "Todo início de semana";
-            if ("month_start".equals(rec.anchor)) return "Todo início de mês";
-            if ("month_end".equals(rec.anchor)) return "Todo fim de mês";
-            if ("year_start".equals(rec.anchor)) return "Todo início de ano";
-            if ("year_end".equals(rec.anchor)) return "Todo fim de ano";
-
-            switch (rec.type) {
+            String baseLabel;
+            if ("week_start".equals(rec.anchor)) baseLabel = "Todo início de semana";
+            else if ("month_start".equals(rec.anchor)) baseLabel = "Todo início de mês";
+            else if ("month_end".equals(rec.anchor)) baseLabel = "Todo fim de mês";
+            else if ("year_start".equals(rec.anchor)) baseLabel = "Todo início de ano";
+            else if ("year_end".equals(rec.anchor)) baseLabel = "Todo fim de ano";
+            else switch (rec.type) {
                 case "every_n_days":
-                    return rec.interval == 1 ? "Diária" : "A cada " + rec.interval + " dias";
+                    baseLabel = rec.interval == 1 ? "Diária" : "A cada " + rec.interval + " dias";
+                    break;
                 case "every_n_weeks":
-                    return rec.interval == 1 ? "Semanal" : "A cada " + rec.interval + " semanas";
+                    baseLabel = rec.interval == 1 ? "Semanal" : "A cada " + rec.interval + " semanas";
+                    break;
                 case "every_n_months":
-                    return rec.interval == 1 ? "Mensal" : "A cada " + rec.interval + " meses";
+                    baseLabel = rec.interval == 1 ? "Mensal" : "A cada " + rec.interval + " meses";
+                    break;
                 case "weekly":
                     if (rec.weekday != null && rec.weekday >= 0 && rec.weekday <= 6) {
                         String prefix = (rec.weekday == 0 || rec.weekday == 6) ? "Todo " : "Toda ";
-                        return prefix + WEEKDAY_NAMES_FULL[rec.weekday];
+                        baseLabel = prefix + WEEKDAY_NAMES_FULL[rec.weekday];
+                    } else {
+                        baseLabel = "Semanal";
                     }
-                    return "Semanal";
+                    break;
                 case "custom_weekdays":
                     if (rec.days != null && !rec.days.isEmpty()) {
                         List<Integer> sorted = new ArrayList<>(rec.days);
                         Collections.sort(sorted);
                         if (sorted.size() == 5 && sorted.get(0) == 1 && sorted.get(4) == 5) {
-                            return "Dias úteis";
+                            baseLabel = "Dias úteis";
+                        } else if (sorted.size() == 2 && sorted.get(0) == 0 && sorted.get(1) == 6) {
+                            baseLabel = "Fins de semana";
+                        } else {
+                            StringBuilder sb = new StringBuilder();
+                            for (int i = 0; i < sorted.size(); i++) {
+                                int d = sorted.get(i);
+                                if (i > 0) sb.append(i == sorted.size() - 1 ? " e " : ", ");
+                                sb.append(WEEKDAY_NAMES_PLURAL[d]);
+                            }
+                            String res = sb.toString();
+                            baseLabel = Character.toUpperCase(res.charAt(0)) + res.substring(1);
                         }
-                        if (sorted.size() == 2 && sorted.get(0) == 0 && sorted.get(1) == 6) {
-                            return "Fins de semana";
-                        }
-                        StringBuilder sb = new StringBuilder();
-                        for (int i = 0; i < sorted.size(); i++) {
-                            int d = sorted.get(i);
-                            if (i > 0) sb.append(i == sorted.size() - 1 ? " e " : ", ");
-                            sb.append(WEEKDAY_NAMES_PLURAL[d]);
-                        }
-                        String res = sb.toString();
-                        return Character.toUpperCase(res.charAt(0)) + res.substring(1);
+                    } else {
+                        baseLabel = "Semanal";
                     }
-                    return "Semanal";
+                    break;
                 case "monthly":
                     if (rec.dayOfMonth != null && rec.dayOfMonth >= 1 && rec.dayOfMonth <= 31) {
-                        return "Todo dia " + rec.dayOfMonth;
+                        baseLabel = "Todo dia " + rec.dayOfMonth;
+                    } else {
+                        baseLabel = "Mensal";
                     }
-                    return "Mensal";
+                    break;
                 case "yearly":
-                    if (rec.month != null && rec.dayOfMonth != null && rec.month >= 0 && rec.month <= 11) {
-                        return "Todo dia " + rec.dayOfMonth + " de " + MONTH_NAMES_FULL[rec.month];
+                    if (rec.holidayKey != null && !rec.holidayKey.isEmpty()) {
+                        String lbl = getNamedDateLabel(rec.holidayKey);
+                        String prefix = ("pascoa".equals(rec.holidayKey) || "sexta_santa".equals(rec.holidayKey)
+                            || "vespera_natal".equals(rec.holidayKey) || "republica".equals(rec.holidayKey)
+                            || "independencia".equals(rec.holidayKey) || "consciencia_negra".equals(rec.holidayKey))
+                            ? "Toda " : "Todo ";
+                        baseLabel = prefix + lbl;
+                    } else if (rec.month != null && rec.dayOfMonth != null && rec.month >= 0 && rec.month <= 11) {
+                        baseLabel = "Todo dia " + rec.dayOfMonth + " de " + MONTH_NAMES_FULL[rec.month];
+                    } else {
+                        baseLabel = "Anual";
                     }
-                    return "Anual";
+                    break;
                 default:
-                    return RECURRENCE_LABELS.getOrDefault(rec.type, rec.type);
+                    baseLabel = RECURRENCE_LABELS.getOrDefault(rec.type, rec.type);
+                    break;
             }
+
+            List<String> excParts = new ArrayList<>();
+            if (rec.excludeHolidays) excParts.add("exc. feriados");
+            if (rec.excludedWeekdays != null && !rec.excludedWeekdays.isEmpty()) {
+                StringBuilder wb = new StringBuilder();
+                for (int i = 0; i < rec.excludedWeekdays.size(); i++) {
+                    if (i > 0) wb.append("/");
+                    wb.append(WEEKDAY_NAMES_SHORT[rec.excludedWeekdays.get(i)].toLowerCase(Locale.ROOT));
+                }
+                excParts.add("exc. " + wb);
+            }
+            if (rec.excludedDates != null && !rec.excludedDates.isEmpty()) {
+                int n = rec.excludedDates.size();
+                excParts.add(n == 1 ? "1 exceção" : n + " exceções");
+            }
+            if (!excParts.isEmpty()) {
+                StringBuilder sb = new StringBuilder(baseLabel);
+                for (String ep : excParts) sb.append(" · ").append(ep);
+                return sb.toString();
+            }
+            return baseLabel;
         }
 
         static boolean isCustomRecurrence(RecurrenceSpec rec) {
             if (rec == null || rec.type == null) return false;
             if (!RECURRENCE_LABELS.containsKey(rec.type)) return true;
             if (rec.anchor != null) return true;
+            if (rec.holidayKey != null && !rec.holidayKey.isEmpty()) return true;
+            if (rec.hasExceptions()) return true;
             if ("weekly".equals(rec.type) && rec.weekday != null) return true;
             if ("monthly".equals(rec.type) && rec.dayOfMonth != null) return true;
             if ("yearly".equals(rec.type) && (rec.month != null || rec.dayOfMonth != null)) return true;
@@ -1286,6 +1558,8 @@ public final class Tarefas {
 
                 // Helper range reservation inside clean string
                 List<int[]> schedRawRanges = new ArrayList<>();
+                List<int[]> holidayRawRanges = new ArrayList<>();
+                List<int[]> exceptionRawRanges = new ArrayList<>();
 
                 // 5a. Recurrence rules
                 Matcher m;
@@ -1388,9 +1662,9 @@ public final class Tarefas {
                     }
                 }
 
-                // "toda segunda e quarta" / "todas as segundas e quartas" / "toda terca"
+                // "toda seg, qua e sex" / "toda segunda e quarta" / "todas as segundas e quartas" / "toda terca"
                 if (res.recurrence == null) {
-                    String wdPat = "(domingos?|segundas?(?:-feira)?|tercas?(?:-feira)?|quartas?(?:-feira)?|quintas?(?:-feira)?|sextas?(?:-feira)?|sabados?)";
+                    String wdPat = "(domingos?|dom|segundas?(?:-feira)?|seg|tercas?(?:-feira)?|ter|quartas?(?:-feira)?|qua|quintas?(?:-feira)?|qui|sextas?(?:-feira)?|sex|sabados?|sab)";
                     m = Pattern.compile("\\b(?:tod[ao]s?\\s+(?:as\\s+|os\\s+)?)" + wdPat + "(?:\\s*(?:,|e)\\s*" + wdPat + ")*\\b").matcher(clean);
                     if (m.find() && !isMasked(mask, toRawStart(nt, m.start(), rawLen), toRawEnd(nt, m.end(), rawLen))) {
                         Matcher wm = Pattern.compile("\\b" + wdPat + "\\b").matcher(m.group());
@@ -1452,6 +1726,137 @@ public final class Tarefas {
                         res.recurrence = rec;
                         res.dueDate = today;
                         schedRawRanges.add(new int[]{toRawStart(nt, m.start(), rawLen), toRawEnd(nt, m.end(), rawLen)});
+                    }
+                }
+
+                // Named Brazilian holidays / commemorative dates rules
+                String[][] namedHolidayRules = {
+                    {"vespera_natal", "\\b(?:(?:na|no|para\\s+a|pra|pro|em)\\s+)?vespera\\s+de\\s+natal\\b"},
+                    {"vespera_natal", "\\b(?:(?:na|no|para\\s+a|pra|pro|em)\\s+)?noite\\s+de\\s+natal\\b"},
+                    {"reveillon", "\\b(?:(?:na|no|para\\s+o|pro|pra|em)\\s+)?(?:reveillon|vespera\\s+de\\s+ano[\\s-]+novo|virada\\s+de\\s+ano|virada\\s+do\\s+ano)\\b"},
+                    {"ano_novo", "\\b(?:(?:na|no|para\\s+o|pro|pra|em)\\s+)?(?:ano[\\s-]+novo|confraternizacao(?:\\s+universal)?)\\b"},
+                    {"carnaval_seg", "\\b(?:(?:na|no|para\\s+a|pra|pro|em)\\s+)?segunda(?:-feira)?\\s+de\\s+carnaval\\b"},
+                    {"carnaval", "\\b(?:(?:na|no|para\\s+o|pro|pra|em)\\s+)?(?:terca(?:-feira)?\\s+de\\s+)?carnaval\\b"},
+                    {"cinzas", "\\b(?:(?:na|no|para\\s+a|pra|pro|em)\\s+)?quarta(?:-feira)?\\s+de\\s+cinzas\\b"},
+                    {"sexta_santa", "\\b(?:(?:na|no|para\\s+a|pra|pro|em)\\s+)?(?:sexta(?:-feira)?\\s+santa|paixao\\s+de\\s+cristo)\\b"},
+                    {"pascoa", "\\b(?:(?:na|no|para\\s+a|pra|pro|em)\\s+)?(?:domingo\\s+de\\s+)?pascoa\\b"},
+                    {"tiradentes", "\\b(?:(?:na|no|para\\s+o|pro|pra|em)\\s+)?(?:feriado\\s+de\\s+)?tiradentes\\b"},
+                    {"dia_trabalho", "\\b(?:(?:na|no|para\\s+o|pro|pra|em)\\s+)?dia\\s+do\\s+trabalh(?:o|ador)\\b"},
+                    {"corpus_christi", "\\b(?:(?:na|no|para\\s+o|pro|pra|em)\\s+)?corpus\\s+christi\\b"},
+                    {"sao_joao", "\\b(?:(?:na|no|para\\s+o|pro|pra|em)\\s+)?(?:dia\\s+de\\s+)?sao\\s+joao\\b"},
+                    {"independencia", "\\b(?:(?:na|no|para\\s+a|pra|pro|em)\\s+)?(?:dia\\s+da\\s+)?independencia(?:\\s+do\\s+brasil)?\\b"},
+                    {"aparecida", "\\b(?:(?:na|no|para\\s+a|pra|pro|em)\\s+)?(?:nossa\\s+senhora\\s+aparecida|dia\\s+das\\s+criancas)\\b"},
+                    {"finados", "\\b(?:(?:na|no|para\\s+o|pro|pra|em)\\s+)?(?:dia\\s+d(?:e|os)\\s+)?finados\\b"},
+                    {"republica", "\\b(?:(?:na|no|para\\s+a|pra|pro|em)\\s+)?proclamacao\\s+da\\s+republica\\b"},
+                    {"consciencia_negra", "\\b(?:(?:na|no|para\\s+a|pra|pro|em)\\s+)?(?:dia\\s+(?:da|de)\\s+)?(?:zumbi\\s+e\\s+da\\s+)?consciencia\\s+negra\\b"},
+                    {"natal", "\\b(?:(?:na|no|para\\s+o|pro|pra|em)\\s+)?(?:dia\\s+de\\s+)?natal\\b"}
+                };
+
+                // "todo/toda <feriado>"
+                if (res.recurrence == null) {
+                    m = Pattern.compile("\\b(?:tod[ao]s?\\s+(?:os\\s+|as\\s+)?)\\s*(vespera\\s+de\\s+natal|reveillon|vespera\\s+de\\s+ano[\\s-]+novo|ano[\\s-]+novo|carnaval|sexta(?:-feira)?\\s+santa|paixao\\s+de\\s+cristo|pascoa|tiradentes|dia\\s+do\\s+trabalh(?:o|ador)|corpus\\s+christi|sao\\s+joao|independencia(?:\\s+do\\s+brasil)?|nossa\\s+senhora\\s+aparecida|finados|proclamacao\\s+da\\s+republica|consciencia\\s+negra|natal)\\b").matcher(clean);
+                    if (m.find() && !isMasked(mask, toRawStart(nt, m.start(), rawLen), toRawEnd(nt, m.end(), rawLen))) {
+                        String phrase = m.group(1);
+                        for (String[] hr : namedHolidayRules) {
+                            if (Pattern.compile(hr[1]).matcher(phrase).find()) {
+                                RecurrenceSpec rec = new RecurrenceSpec();
+                                rec.type = "yearly";
+                                rec.interval = 1;
+                                rec.holidayKey = hr[0];
+                                res.recurrence = rec;
+                                res.dueDate = DateUtils.nextNamedDate(hr[0], now);
+                                holidayRawRanges.add(new int[]{toRawStart(nt, m.start(), rawLen), toRawEnd(nt, m.end(), rawLen)});
+                                break;
+                            }
+                        }
+                    }
+                }
+
+                // 5a-exc. Recurrence exceptions (parsed before one-off dates so "exceto sexta" or "exceto natal" isn't consumed as dueDate)
+                if (res.recurrence != null) {
+                    Matcher ehm = Pattern.compile(",?\\s*\\b(?:menos|exceto|salvo|sem|nao\\s+(?:nos|nas|em|no|na)|tirando|fora)\\s+(?:nos?\\s+|nas?\\s+|os?\\s+|as?\\s+|em\\s+|no\\s+|na\\s+)?feriados?(?:\\s+nacionais?)?\\b").matcher(clean);
+                    while (ehm.find()) {
+                        int rs = toRawStart(nt, ehm.start(), rawLen);
+                        int re = toRawEnd(nt, ehm.end(), rawLen);
+                        if (!isMasked(mask, rs, re)) {
+                            res.recurrence.excludeHolidays = true;
+                            exceptionRawRanges.add(new int[]{rs, re});
+                            applyMask(mask, rs, re);
+                            res.highlights.add(new HighlightSpan(rs, re, "exception"));
+                        }
+                    }
+                    Matcher enm = Pattern.compile(",?\\s*\\b(?:menos|exceto|salvo|tirando|fora)\\s+(?:nos?\\s+|nas?\\s+|os?\\s+|as?\\s+|em\\s+|no\\s+|na\\s+)?(vespera\\s+de\\s+natal|reveillon|vespera\\s+de\\s+ano[\\s-]+novo|ano[\\s-]+novo|carnaval|sexta(?:-feira)?\\s+santa|paixao\\s+de\\s+cristo|pascoa|tiradentes|dia\\s+do\\s+trabalh(?:o|ador)|corpus\\s+christi|independencia(?:\\s+do\\s+brasil)?|nossa\\s+senhora\\s+aparecida|finados|proclamacao\\s+da\\s+republica|consciencia\\s+negra|natal)\\b").matcher(clean);
+                    while (enm.find()) {
+                        int rs = toRawStart(nt, enm.start(), rawLen);
+                        int re = toRawEnd(nt, enm.end(), rawLen);
+                        if (!isMasked(mask, rs, re)) {
+                            String phrase = enm.group(1);
+                            for (String[] hr : namedHolidayRules) {
+                                if (Pattern.compile(hr[1]).matcher(phrase).find()) {
+                                    String nd = DateUtils.nextNamedDate(hr[0], now);
+                                    if (nd != null) {
+                                        if (res.recurrence.excludedDates == null) res.recurrence.excludedDates = new ArrayList<>();
+                                        if (!res.recurrence.excludedDates.contains(nd)) res.recurrence.excludedDates.add(nd);
+                                        Collections.sort(res.recurrence.excludedDates);
+                                        exceptionRawRanges.add(new int[]{rs, re});
+                                        applyMask(mask, rs, re);
+                                        res.highlights.add(new HighlightSpan(rs, re, "exception"));
+                                    }
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    Matcher esm = Pattern.compile(",?\\s*\\b(?:menos|exceto|salvo|tirando|fora)\\s+(?:no\\s+|na\\s+|em\\s+)?(?:dia\\s+)?(\\d{1,2})/(\\d{1,2})(?:/(\\d{2,4}))?\\b").matcher(clean);
+                    while (esm.find()) {
+                        int rs = toRawStart(nt, esm.start(), rawLen);
+                        int re = toRawEnd(nt, esm.end(), rawLen);
+                        int d = Integer.parseInt(esm.group(1));
+                        int mo = Integer.parseInt(esm.group(2)) - 1;
+                        if (!isMasked(mask, rs, re) && mo >= 0 && mo <= 11 && d >= 1 && d <= 31) {
+                            String yStr = esm.group(3);
+                            int y = now.get(Calendar.YEAR);
+                            if (yStr != null && !yStr.isEmpty()) {
+                                int py = Integer.parseInt(yStr);
+                                y = py < 100 ? 2000 + py : py;
+                            }
+                            int maxD = DateUtils.daysInMonth(y, mo);
+                            String cand = y + "-" + DateUtils.pad2(mo + 1) + "-" + DateUtils.pad2(Math.min(d, maxD));
+                            if (yStr == null && cand.compareTo(today) < 0) {
+                                int ny = y + 1;
+                                cand = ny + "-" + DateUtils.pad2(mo + 1) + "-" + DateUtils.pad2(Math.min(d, DateUtils.daysInMonth(ny, mo)));
+                            }
+                            if (res.recurrence.excludedDates == null) res.recurrence.excludedDates = new ArrayList<>();
+                            if (!res.recurrence.excludedDates.contains(cand)) res.recurrence.excludedDates.add(cand);
+                            Collections.sort(res.recurrence.excludedDates);
+                            exceptionRawRanges.add(new int[]{rs, re});
+                            applyMask(mask, rs, re);
+                            res.highlights.add(new HighlightSpan(rs, re, "exception"));
+                        }
+                    }
+                    String excWdPat = "(domingos?|dom|segundas?(?:-feira)?|seg|tercas?(?:-feira)?|ter|quartas?(?:-feira)?|qua|quintas?(?:-feira)?|qui|sextas?(?:-feira)?|sex|sabados?|sab)";
+                    Matcher ewm = Pattern.compile(",?\\s*\\b(?:menos|exceto|salvo|tirando|fora)\\s+(?:n[ao]s?\\s+|os?\\s+|as?\\s+)?(" + excWdPat + "(?:\\s*(?:,|e)\\s*" + excWdPat + ")*)\\b").matcher(clean);
+                    while (ewm.find()) {
+                        int rs = toRawStart(nt, ewm.start(), rawLen);
+                        int re = toRawEnd(nt, ewm.end(), rawLen);
+                        if (!isMasked(mask, rs, re)) {
+                            Matcher dm = Pattern.compile("\\b" + excWdPat + "\\b").matcher(ewm.group(1));
+                            boolean found = false;
+                            while (dm.find()) {
+                                Integer dow = WEEKDAYS_MAP.get(dm.group(1));
+                                if (dow != null) {
+                                    if (res.recurrence.excludedWeekdays == null) res.recurrence.excludedWeekdays = new ArrayList<>();
+                                    if (!res.recurrence.excludedWeekdays.contains(dow)) res.recurrence.excludedWeekdays.add(dow);
+                                    found = true;
+                                }
+                            }
+                            if (found) {
+                                Collections.sort(res.recurrence.excludedWeekdays);
+                                exceptionRawRanges.add(new int[]{rs, re});
+                                applyMask(mask, rs, re);
+                                res.highlights.add(new HighlightSpan(rs, re, "exception"));
+                            }
+                        }
                     }
                 }
 
@@ -1567,9 +1972,28 @@ public final class Tarefas {
                     }
                 }
 
+                // 5e-hol. Named Brazilian holidays / commemorative dates (before single weekday so "sexta-feira santa" wins)
+                if (res.dueDate == null) {
+                    for (String[] hr : namedHolidayRules) {
+                        Matcher hm = Pattern.compile(hr[1]).matcher(clean);
+                        if (hm.find()) {
+                            int rs = toRawStart(nt, hm.start(), rawLen);
+                            int re = toRawEnd(nt, hm.end(), rawLen);
+                            if (!isMasked(mask, rs, re)) {
+                                String nd = DateUtils.nextNamedDate(hr[0], now);
+                                if (nd != null) {
+                                    res.dueDate = nd;
+                                    holidayRawRanges.add(new int[]{rs, re});
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // 5f. Weekday one-off: "sexta", "na proxima segunda", "essa terca"
                 if (res.dueDate == null) {
-                    String wdPat = "(domingo|segunda(?:-feira)?|terca(?:-feira)?|quarta(?:-feira)?|quinta(?:-feira)?|sexta(?:-feira)?|sabado)";
+                    String wdPat = "(domingo|dom|segunda(?:-feira)?|seg|terca(?:-feira)?|ter|quarta(?:-feira)?|qua|quinta(?:-feira)?|qui|sexta(?:-feira)?|sex|sabado|sab)";
                     m = Pattern.compile("\\b(?:n[ao]\\s+|ess[ae]\\s+|nest[ae]\\s+|proxim[ao]\\s+|semana\\s+que\\s+vem\\s+)?" + wdPat + "\\b").matcher(clean);
                     if (m.find() && !isMasked(mask, toRawStart(nt, m.start(), rawLen), toRawEnd(nt, m.end(), rawLen))) {
                         Integer targetDow = WEEKDAYS_MAP.get(m.group(1));
@@ -1657,8 +2081,20 @@ public final class Tarefas {
                     res.dueDate = today;
                 }
 
+                if (res.recurrence != null && res.dueDate != null && DateUtils.isDateExcluded(res.dueDate, res.recurrence)) {
+                    res.dueDate = DateUtils.nextOccurrenceDate(res.dueDate, res.recurrence);
+                }
+
                 if (res.dueDate != null || res.dueTime != null || res.recurrence != null) {
                     res.hasSchedule = true;
+                    for (int[] rng : holidayRawRanges) {
+                        int rs = Math.max(0, rng[0]);
+                        int re = Math.min(rawLen, rng[1]);
+                        if (re > rs && !isMasked(mask, rs, re)) {
+                            res.highlights.add(new HighlightSpan(rs, re, "holiday"));
+                            applyMask(mask, rs, re);
+                        }
+                    }
                     for (int[] rng : schedRawRanges) {
                         int rs = Math.max(0, rng[0]);
                         int re = Math.min(rawLen, rng[1]);
@@ -1864,6 +2300,9 @@ public final class Tarefas {
                     hay.append(task.dueDate).append(' ')
                         .append(DateUtils.formatDateLabel(task.dueDate, task.dueTime)).append(' ')
                         .append(DateUtils.formatDateFull(task.dueDate)).append(' ');
+                    DateUtils.HolidayInfo hi = DateUtils.getHolidayInfo(task.dueDate);
+                    if (hi != null) hay.append("feriado ").append(hi.name).append(' ');
+                    if (task.dueDate.endsWith("-12-31")) hay.append("reveillon vespera de ano novo ");
                 }
                 if ("high".equals(task.priority)) hay.append("alta urgente :3 ");
                 else if ("medium".equals(task.priority)) hay.append("media :2 ");
@@ -1875,6 +2314,10 @@ public final class Tarefas {
                 if (task.recurrence != null) {
                     String rl = DateUtils.getRecurrenceLabel(task.recurrence);
                     if (rl != null) hay.append("recorrente ").append(rl).append(' ');
+                    if (task.recurrence.excludeHolidays) hay.append("exceto feriados sem feriados menos feriados ");
+                    if (task.recurrence.holidayKey != null && !task.recurrence.holidayKey.isEmpty()) {
+                        hay.append("feriado ").append(DateUtils.getNamedDateLabel(task.recurrence.holidayKey)).append(' ');
+                    }
                 }
                 if (DateUtils.isTaskOverdue(task, now)) hay.append("atrasada ");
 
@@ -2503,7 +2946,8 @@ public final class Tarefas {
             synchronized (DATA_LOCK) {
                 for (TaskItem t : tasks) {
                     if (t.deletedAt != null || t.isDraft || t.dueDate == null) continue;
-                    addToDateMap(map, t.dueDate, t);
+                    boolean baseExcluded = !t.completed && t.recurrence != null && DateUtils.isDateExcluded(t.dueDate, t.recurrence);
+                    if (!baseExcluded) addToDateMap(map, t.dueDate, t);
                     if (!t.completed && t.recurrence != null && t.recurrence.type != null && !t.recurrence.type.isEmpty()
                         && rangeEnd != null) {
                         String cursor = t.dueDate;
@@ -4237,20 +4681,23 @@ public final class Tarefas {
                 for (int c = 0; c < 7; c++) {
                     DateUtils.CalendarDay day = days.get(r * 7 + c);
                     boolean isSel = day.dateStr.equals(selectedDate);
+                    DateUtils.HolidayInfo hInfo = DateUtils.getHolidayInfo(day.dateStr);
+                    boolean isHol = hInfo != null;
                     FrameLayout cell = new FrameLayout(ctx);
                     int cellH = UiHelper.dp(ctx, 38);
                     LayoutParams clp = new LayoutParams(0, cellH, 1f);
                     clp.setMargins(UiHelper.dp(ctx, 2), UiHelper.dp(ctx, 2), UiHelper.dp(ctx, 2), UiHelper.dp(ctx, 2));
 
-                    int bg = isSel ? pal.accentBtnBg : (day.isToday ? pal.monoYellowSoft : Color.TRANSPARENT);
-                    int border = day.isToday && !isSel ? pal.monoYellowBorder : Color.TRANSPARENT;
+                    int bg = isSel ? pal.accentBtnBg : (day.isToday ? pal.monoYellowSoft : (isHol ? pal.monoPurpleSoft : Color.TRANSPARENT));
+                    int border = isSel ? Color.TRANSPARENT : (day.isToday ? pal.monoYellowBorder : (isHol ? pal.monoPurpleBorder : Color.TRANSPARENT));
                     cell.setBackground(UiHelper.makeRipple(bg, border, border != Color.TRANSPARENT ? UiHelper.dp(ctx, 1) : 0, UiHelper.dp(ctx, 12), pal));
+                    if (isHol) cell.setContentDescription(hInfo.name + (hInfo.isNational ? " (Feriado nacional)" : " (Ponto facultativo)"));
 
                     TextView num = new TextView(ctx);
                     num.setText(String.valueOf(day.dayNumber));
                     num.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-                    num.setTypeface(Typeface.create(Typeface.DEFAULT, (isSel || day.isToday) ? Typeface.BOLD : Typeface.NORMAL));
-                    int fg = isSel ? pal.accentBtnFg : (day.isToday ? pal.monoYellow : (day.isCurrentMonth ? pal.textPrimary : pal.textDim));
+                    num.setTypeface(Typeface.create(Typeface.DEFAULT, (isSel || day.isToday || isHol) ? Typeface.BOLD : Typeface.NORMAL));
+                    int fg = isSel ? pal.accentBtnFg : (day.isToday ? pal.monoYellow : (isHol ? pal.monoPurple : (day.isCurrentMonth ? pal.textPrimary : pal.textDim)));
                     num.setTextColor(fg);
                     num.setGravity(Gravity.CENTER);
                     cell.addView(num, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -4747,6 +5194,12 @@ public final class Tarefas {
             cdl.topMargin = UiHelper.dp(ctx, 10);
             body.addView(customDaysRow, cdl);
 
+            LinearLayout exceptionsWrap = new LinearLayout(ctx);
+            exceptionsWrap.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout.LayoutParams exlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            exlp.topMargin = UiHelper.dp(ctx, 12);
+            body.addView(exceptionsWrap, exlp);
+
             Runnable[] refreshSubControls = new Runnable[1];
             refreshSubControls[0] = () -> {
                 timeActions.removeAllViews();
@@ -4803,8 +5256,14 @@ public final class Tarefas {
                             if ("none".equals(picked)) {
                                 selRec[0] = null;
                             } else {
+                                RecurrenceSpec prev = selRec[0];
                                 RecurrenceSpec nr = new RecurrenceSpec();
                                 nr.type = picked;
+                                if (prev != null) {
+                                    nr.excludeHolidays = prev.excludeHolidays;
+                                    if (prev.excludedWeekdays != null) nr.excludedWeekdays = new ArrayList<>(prev.excludedWeekdays);
+                                    if (prev.excludedDates != null) nr.excludedDates = new ArrayList<>(prev.excludedDates);
+                                }
                                 if ("custom_weekdays".equals(picked)) {
                                     int dow = DateUtils.getDow(selDate[0] != null ? selDate[0] : DateUtils.todayStr());
                                     nr.days = new ArrayList<>(Collections.singletonList(dow));
@@ -4849,6 +5308,78 @@ public final class Tarefas {
                     }
                 } else {
                     customDaysRow.setVisibility(View.GONE);
+                }
+
+                exceptionsWrap.removeAllViews();
+                if (selRec[0] != null) {
+                    exceptionsWrap.setVisibility(View.VISIBLE);
+                    TextView exLbl = new TextView(ctx);
+                    exLbl.setText("EXCEÇÕES");
+                    exLbl.setTextColor(pal.textMuted);
+                    exLbl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+                    exLbl.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+                    LinearLayout.LayoutParams ellp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                    ellp.bottomMargin = UiHelper.dp(ctx, 6);
+                    exceptionsWrap.addView(exLbl, ellp);
+
+                    FlowLayout exFlow = new FlowLayout(ctx, 6, 6);
+                    boolean holOn = selRec[0].excludeHolidays;
+                    LinearLayout holChip = UiHelper.makeChipButton(ctx, pal, holOn ? "check" : "sparkles", "Pular feriados nacionais",
+                        holOn ? pal.monoOrangeSoft : pal.bgInput,
+                        holOn ? pal.monoOrange : pal.textSecondary,
+                        holOn ? pal.monoOrangeBorder : pal.borderSubtle, () -> {
+                            selRec[0].excludeHolidays = !selRec[0].excludeHolidays;
+                            refreshSubControls[0].run();
+                        });
+                    exFlow.addView(holChip);
+
+                    String pickRef = selDate[0];
+                    if (pickRef != null) {
+                        boolean alreadyEx = selRec[0].excludedDates != null && selRec[0].excludedDates.contains(pickRef);
+                        if (!alreadyEx) {
+                            LinearLayout addExBtn = UiHelper.makeChipButton(ctx, pal, "plus", "Exceto " + DateUtils.formatShortDate(pickRef),
+                                pal.bgInput, pal.textSecondary, pal.borderSubtle, () -> {
+                                    if (selRec[0].excludedDates == null) selRec[0].excludedDates = new ArrayList<>();
+                                    if (!selRec[0].excludedDates.contains(pickRef)) selRec[0].excludedDates.add(pickRef);
+                                    Collections.sort(selRec[0].excludedDates);
+                                    refreshSubControls[0].run();
+                                });
+                            exFlow.addView(addExBtn);
+                        }
+                    }
+
+                    if (selRec[0].excludedWeekdays != null) {
+                        for (Integer wd : new ArrayList<>(selRec[0].excludedWeekdays)) {
+                            final int wdVal = wd;
+                            LinearLayout wChip = UiHelper.makeChipButton(ctx, pal, "x", "Exc. " + DateUtils.WEEKDAY_NAMES_SHORT[wdVal],
+                                pal.monoOrangeSoft, pal.monoOrange, pal.monoOrangeBorder, () -> {
+                                    if (selRec[0].excludedWeekdays != null) {
+                                        selRec[0].excludedWeekdays.remove(Integer.valueOf(wdVal));
+                                        if (selRec[0].excludedWeekdays.isEmpty()) selRec[0].excludedWeekdays = null;
+                                    }
+                                    refreshSubControls[0].run();
+                                });
+                            exFlow.addView(wChip);
+                        }
+                    }
+
+                    if (selRec[0].excludedDates != null) {
+                        for (String ds : new ArrayList<>(selRec[0].excludedDates)) {
+                            final String dsVal = ds;
+                            LinearLayout dChip = UiHelper.makeChipButton(ctx, pal, "x", "Exc. " + DateUtils.formatShortDate(dsVal),
+                                pal.monoOrangeSoft, pal.monoOrange, pal.monoOrangeBorder, () -> {
+                                    if (selRec[0].excludedDates != null) {
+                                        selRec[0].excludedDates.remove(dsVal);
+                                        if (selRec[0].excludedDates.isEmpty()) selRec[0].excludedDates = null;
+                                    }
+                                    refreshSubControls[0].run();
+                                });
+                            exFlow.addView(dChip);
+                        }
+                    }
+                    exceptionsWrap.addView(exFlow);
+                } else {
+                    exceptionsWrap.setVisibility(View.GONE);
                 }
             };
             refreshSubControls[0].run();
@@ -5187,10 +5718,10 @@ public final class Tarefas {
             final Dialog[] holder = new Dialog[1];
 
             String[][] tips = {
-                {"Agendamento natural", "Digite \"Reunião amanhã às 14h\", \"toda segunda e quarta\" ou \"todo dia 10\".", String.valueOf(pal.monoYellow)},
-                {"Prefixos rápidos", "Use ! no início para rascunho, #tag para organizar e :1 / :2 / :3 para prioridade.", String.valueOf(pal.monoPurple)},
-                {"Etapas em linha", "Escreva \"1. Comprar pão, 2. Passar café\" para criar checklist instantâneo.", String.valueOf(pal.monoCyan)},
-                {"Gestos rápidos", "Deslize o card para a direita para arquivar ou para a esquerda para enviar à lixeira.", String.valueOf(pal.monoGreen)},
+                {"Agendamento natural", "Digite \"Reunião amanhã às 14h\", \"Ir à praia no reveillon\" ou \"toda seg, qua e sex, menos nos feriados\".", String.valueOf(pal.monoYellow)},
+                {"Feriados e exceções", "Feriados nacionais do Brasil ganham destaque roxo no calendário e podem ser ignorados em recorrências.", String.valueOf(pal.monoPurple)},
+                {"Prefixos rápidos", "Use ! no início para rascunho, #tag para organizar e :1 / :2 / :3 para prioridade.", String.valueOf(pal.monoCyan)},
+                {"Etapas e gestos", "Escreva \"1. Comprar pão, 2. Passar café\" e deslize cards para arquivar ou enviar à lixeira.", String.valueOf(pal.monoGreen)},
                 {"Backup automático + JSON", "Seus dados sincronizam via Android Backup e podem ser exportados em JSON v3.", String.valueOf(pal.monoOrange)}
             };
 
@@ -5863,6 +6394,8 @@ public final class Tarefas {
                     int fg = pal.monoCyan;
                     switch (hs.type) {
                         case "schedule": fg = pal.monoCyan; break;
+                        case "holiday": fg = pal.monoPurple; break;
+                        case "exception": fg = pal.monoOrange; break;
                         case "tag": fg = pal.monoPurple; break;
                         case "priority-high": fg = pal.monoRed; break;
                         case "priority-medium": fg = pal.monoOrange; break;
@@ -6575,7 +7108,7 @@ public final class Tarefas {
                 case "tags": title = "Gerenciar tags"; break;
                 case "changelog":
                     title = "Changelog";
-                    sub = "Versão 3.1.0";
+                    sub = "Versão 4.0.0";
                     break;
                 default: title = "Tarefas"; break;
             }
@@ -7449,21 +7982,25 @@ public final class Tarefas {
                 for (int c = 0; c < 7; c++) {
                     DateUtils.CalendarDay day = cells.get(r * 7 + c);
                     boolean isSel = day.dateStr.equals(calSelectedDate);
+                    DateUtils.HolidayInfo hInfo = DateUtils.getHolidayInfo(day.dateStr);
+                    boolean isHol = hInfo != null;
                     List<TaskItem> dayTasks = dateMap.get(day.dateStr);
 
+                    FrameLayout cellWrap = new FrameLayout(this);
                     LinearLayout cell = new LinearLayout(this);
                     cell.setOrientation(LinearLayout.VERTICAL);
                     cell.setGravity(Gravity.CENTER_HORIZONTAL);
                     cell.setPadding(UiHelper.dp(this, 2), UiHelper.dp(this, 5), UiHelper.dp(this, 2), UiHelper.dp(this, 4));
-                    int bg = isSel ? pal.accentBtnBg : (day.isToday ? pal.monoYellowSoft : Color.TRANSPARENT);
-                    int bd = (day.isToday && !isSel) ? pal.monoYellowBorder : Color.TRANSPARENT;
+                    int bg = isSel ? pal.accentBtnBg : (day.isToday ? pal.monoYellowSoft : (isHol ? pal.monoPurpleSoft : Color.TRANSPARENT));
+                    int bd = isSel ? Color.TRANSPARENT : (day.isToday ? pal.monoYellowBorder : (isHol ? pal.monoPurpleBorder : Color.TRANSPARENT));
                     cell.setBackground(UiHelper.makeRipple(bg, bd, bd != Color.TRANSPARENT ? UiHelper.dp(this, 1) : 0, UiHelper.dp(this, 14), pal));
+                    if (isHol) cell.setContentDescription(hInfo.name + (hInfo.isNational ? " (Feriado nacional)" : " (Ponto facultativo)"));
 
                     TextView num = new TextView(this);
                     num.setText(String.valueOf(day.dayNumber));
                     num.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
-                    num.setTypeface(Typeface.create(Typeface.DEFAULT, (isSel || day.isToday) ? Typeface.BOLD : Typeface.NORMAL));
-                    num.setTextColor(isSel ? pal.accentBtnFg : (day.isToday ? pal.monoYellow : (day.isCurrentMonth ? pal.textPrimary : pal.textDim)));
+                    num.setTypeface(Typeface.create(Typeface.DEFAULT, (isSel || day.isToday || isHol) ? Typeface.BOLD : Typeface.NORMAL));
+                    num.setTextColor(isSel ? pal.accentBtnFg : (day.isToday ? pal.monoYellow : (isHol ? pal.monoPurple : (day.isCurrentMonth ? pal.textPrimary : pal.textDim))));
                     num.setGravity(Gravity.CENTER);
                     LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                     nlp.bottomMargin = UiHelper.dp(this, 3);
@@ -7545,11 +8082,42 @@ public final class Tarefas {
                         renderAll();
                     });
 
+                    cellWrap.addView(cell, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                    if (isHol) {
+                        View hDot = new View(this);
+                        hDot.setBackground(UiHelper.makeBox(isSel ? pal.accentBtnFg : pal.monoPurple, Color.TRANSPARENT, 0, UiHelper.dp(this, 99)));
+                        FrameLayout.LayoutParams hdlp = new FrameLayout.LayoutParams(UiHelper.dp(this, 5), UiHelper.dp(this, 5), Gravity.TOP | Gravity.END);
+                        hdlp.setMargins(0, UiHelper.dp(this, 5), UiHelper.dp(this, 5), 0);
+                        cellWrap.addView(hDot, hdlp);
+                    }
+
                     LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0, UiHelper.dp(this, 58), 1f);
                     clp.setMargins(UiHelper.dp(this, 2), UiHelper.dp(this, 2), UiHelper.dp(this, 2), UiHelper.dp(this, 2));
-                    row.addView(cell, clp);
+                    row.addView(cellWrap, clp);
                 }
                 calCard.addView(row);
+            }
+
+            List<DateUtils.HolidayInfo> monthHols = DateUtils.getHolidaysInMonth(calYear, calMonth0);
+            if (!monthHols.isEmpty()) {
+                View hDiv = new View(this);
+                hDiv.setBackgroundColor(pal.borderSubtle);
+                LinearLayout.LayoutParams hdl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, UiHelper.dp(this, 1));
+                hdl.setMargins(0, UiHelper.dp(this, 10), 0, UiHelper.dp(this, 10));
+                calCard.addView(hDiv, hdl);
+
+                FlowLayout hList = new FlowLayout(this, 6, 6);
+                for (DateUtils.HolidayInfo hi : monthHols) {
+                    LinearLayout pill = UiHelper.makeChipButton(this, pal, "sparkles",
+                        DateUtils.formatShortDate(hi.dateStr) + " · " + hi.name,
+                        pal.monoPurpleSoft, pal.monoPurple, pal.monoPurpleBorder, () -> {
+                            calSelectedDate = hi.dateStr;
+                            manualDueDate = hi.dateStr;
+                            renderAll();
+                        });
+                    hList.addView(pill);
+                }
+                calCard.addView(hList);
             }
 
             LinearLayout.LayoutParams cclp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -7584,6 +8152,28 @@ public final class Tarefas {
                 dayHdrRow.addView(todayChip);
             }
             col.addView(dayHdrRow);
+
+            DateUtils.HolidayInfo selHol = DateUtils.getHolidayInfo(calSelectedDate);
+            if (selHol != null) {
+                LinearLayout banner = new LinearLayout(this);
+                banner.setOrientation(LinearLayout.HORIZONTAL);
+                banner.setGravity(Gravity.CENTER_VERTICAL);
+                banner.setPadding(UiHelper.dp(this, 12), UiHelper.dp(this, 9), UiHelper.dp(this, 12), UiHelper.dp(this, 9));
+                banner.setBackground(UiHelper.makeBox(pal.monoPurpleSoft, pal.monoPurpleBorder, UiHelper.dp(this, 1), UiHelper.dp(this, 12)));
+                banner.addView(new VectorIconView(this, "sparkles", pal.monoPurple),
+                    new LinearLayout.LayoutParams(UiHelper.dp(this, 15), UiHelper.dp(this, 15)));
+                TextView bt = new TextView(this);
+                bt.setText(selHol.name + (selHol.isNational ? " · Feriado nacional" : " · Data comemorativa"));
+                bt.setTextColor(pal.monoPurple);
+                bt.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+                bt.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+                LinearLayout.LayoutParams btlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                btlp.setMarginStart(UiHelper.dp(this, 8));
+                banner.addView(bt, btlp);
+                LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                blp.bottomMargin = UiHelper.dp(this, 10);
+                col.addView(banner, blp);
+            }
 
             List<TaskItem> dayTasks = dateMap.get(calSelectedDate);
             if (dayTasks == null || dayTasks.isEmpty()) {
@@ -7750,7 +8340,7 @@ public final class Tarefas {
             addSettingsCardMargin(col, dataCard);
 
             // 5. Ajuda & Sobre
-            LinearLayout aboutCard = makeSettingsCard("SOBRE E GUIA", "App de tarefas com linguagem natural · Versão 3.1.0");
+            LinearLayout aboutCard = makeSettingsCard("SOBRE E GUIA", "App de tarefas com linguagem natural · Versão 4.0.0");
             LinearLayout guideBtn = UiHelper.makeChipButton(this, pal, "sparkles", "Abrir guia rápido",
                 pal.bgInput, pal.textPrimary, pal.borderSubtle, () -> ModalDialogs.showWelcomeDialog(this, pal, null));
             guideBtn.setGravity(Gravity.CENTER);
@@ -7792,6 +8382,13 @@ public final class Tarefas {
 
         private static final String CHANGELOG_MD =
             "# Changelog\n\n"
+            + "## 4.0.0 - 2026-12-30 - 05:25: 3 mudanças\n"
+            + "- Suporte a feriados nacionais do Brasil e exceções em agendamentos e linguagem natural\n"
+            + "  - Reconhecimento de datas festivas (ex.: `no reveillon`, `no natal`, `na páscoa`, `no carnaval`, `em tiradentes`)\n"
+            + "  - Exceções em recorrências via texto (`menos nos feriados`, `exceto natal`, `exceto sexta`, `menos dia 25/12`) e pelo modal de agendamento\n"
+            + "  - Correção do suporte a dias abreviados (`seg`, `qua`, `sex`) no parser Android\n"
+            + "- Destaque visual em roxo para feriados no calendário, lista de feriados do mês e banner no painel do dia\n"
+            + "- Atualização sincronizada da versão para `4.0.0`\n\n"
             + "## 3.1.0 - 2026-12-29 - 08:11: 2 mudanças\n"
             + "- Aumento do tamanho dos dias no calendário para exibir mais indicadores de tarefas\n"
             + "  - Células ampliadas para 58px/dp com espaçamento balanceado\n"
@@ -7924,7 +8521,7 @@ public final class Tarefas {
                     hdrRow.addView(h1, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
                     TextView verPill = new TextView(this);
-                    String topVer = "v3.1.0";
+                    String topVer = "v4.0.0";
                     for (String l : lines) {
                         if (l.trim().startsWith("## ")) {
                             String s = l.trim().substring(3).trim();

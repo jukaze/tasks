@@ -60,12 +60,29 @@ Exemplos de expressões reconhecidas:
 | :--- | :--- |
 | `todos os dias`, `todo dia`, `diariamente`, `por dia` | Diária (a cada 1 dia) |
 | `a cada 3 dias` / `semanas` / `meses` / `anos` | Personalizada com intervalo `N` |
-| `toda segunda e quarta` | Semanal no(s) dia(s) informado(s) |
+| `toda seg, qua e sex` / `toda segunda e quarta` | Semanal no(s) dia(s) informado(s) (suporta abreviações) |
 | `semanalmente`, `toda semana`, `por semana` | Semanal |
 | `todo dia 10` | Mensal no dia 10 |
 | `mensalmente`, `todo mês`, `por mês` | Mensal |
 | `anualmente`, `todo ano`, `por ano` | Anual |
+| `todo natal`, `todo reveillon`, `toda páscoa` | Anual na data comemorativa/feriado |
 | Início/fim de semana, mês ou ano | Âncora automática (ex.: seg/sex, dia 1/31) |
+
+---
+
+## Feriados e exceções
+
+O app reconhece os feriados nacionais do Brasil (fixos e móveis, como Carnaval, Sexta-feira Santa, Páscoa e Corpus Christi) e datas comemorativas como Réveillon (`31/12`) e Véspera de Natal (`24/12`).
+
+- **Agendar em um feriado/data festiva (destaque em roxo):**
+  - `Ir à praia no reveillon`
+  - `Almoço em família na páscoa`
+  - `Viagem em tiradentes`
+- **Ignorar feriados ou datas em recorrências (destaque em laranja):**
+  - `Ir ao crossfit toda seg, qua e sex, menos nos feriados`
+  - `Reunião semanal toda segunda, exceto natal`
+  - `Estudar todos os dias, exceto domingo`
+  - `Revisão diária, menos dia 25/12`
 
 ---
 

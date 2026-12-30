@@ -552,6 +552,8 @@
     .hl-priority-medium { color: var(--mono-orange); font-weight: inherit; }
     .hl-priority-low { color: var(--mono-green); font-weight: inherit; }
     .hl-draft { color: var(--mono-yellow); font-weight: inherit; }
+    .hl-holiday { color: var(--mono-purple); font-weight: inherit; }
+    .hl-exception { color: var(--mono-orange); font-weight: inherit; }
 
     .composer-bottom-row {
       display: flex;
@@ -896,6 +898,7 @@
       justify-content: flex-start;
       padding: 5px 2px 4px 2px;
       border: 1px solid transparent;
+      position: relative;
       transition: transform 110ms ease, background-color 120ms ease;
     }
     .cal-cell:hover { background: var(--bg-surface-hover); }
@@ -904,9 +907,66 @@
       background: var(--mono-yellow-soft);
       border-color: var(--mono-yellow-border);
     }
+    .cal-cell.holiday {
+      background: var(--mono-purple-soft);
+      border-color: var(--mono-purple-border);
+    }
+    .cal-cell.holiday.today {
+      background: var(--mono-yellow-soft);
+      border-color: var(--mono-purple-border);
+    }
     .cal-cell.selected {
       background: var(--accent-btn-bg);
       border-color: transparent;
+    }
+    .cal-holiday-dot {
+      position: absolute;
+      top: 5px;
+      right: 6px;
+      width: 5px;
+      height: 5px;
+      border-radius: 99px;
+      background: var(--mono-purple);
+    }
+    .cal-cell.selected .cal-holiday-dot {
+      background: var(--accent-btn-fg);
+      opacity: 0.7;
+    }
+    .cal-holiday-list {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .cal-holiday-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 9px;
+      border-radius: 99px;
+      background: var(--mono-purple-soft);
+      border: 1px solid var(--mono-purple-border);
+      color: var(--mono-purple);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .cal-holiday-pill:active { transform: scale(0.96); }
+    .cal-day-holiday-banner {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 12px;
+      border-radius: 14px;
+      background: var(--mono-purple-soft);
+      border: 1px solid var(--mono-purple-border);
+      color: var(--mono-purple);
+      font-size: 12.5px;
+      font-weight: 700;
+      margin-bottom: 10px;
     }
     .cal-day-num {
       font-size: 13.5px;
@@ -1337,6 +1397,12 @@
       color: var(--mono-yellow);
       font-weight: 700;
     }
+    .dp-cell.holiday {
+      background: var(--mono-purple-soft);
+      border-color: var(--mono-purple-border);
+      color: var(--mono-purple);
+      font-weight: 700;
+    }
     .dp-cell.selected {
       background: var(--accent-btn-bg);
       border-color: transparent;
@@ -1594,7 +1660,7 @@
         },
         cloneRecurrence(rec) {
           if (!rec) return null;
-          return {
+          const out = {
             type: rec.type || "daily",
             interval: rec.interval || 1,
             weekday: rec.weekday != null ? rec.weekday : null,
@@ -1603,54 +1669,208 @@
             days: Array.isArray(rec.days) ? rec.days.slice() : null,
             anchor: rec.anchor || null
           };
+          if (rec.excludeHolidays) out.excludeHolidays = true;
+          if (Array.isArray(rec.excludedWeekdays) && rec.excludedWeekdays.length) {
+            out.excludedWeekdays = Array.from(new Set(rec.excludedWeekdays.filter((d) => d >= 0 && d <= 6))).sort((a, b) => a - b);
+          }
+          if (Array.isArray(rec.excludedDates) && rec.excludedDates.length) {
+            out.excludedDates = Array.from(new Set(rec.excludedDates.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)))).sort();
+          }
+          if (rec.holidayKey) out.holidayKey = String(rec.holidayKey);
+          return out;
+        },
+        computeEasterDate(year) {
+          const a = year % 19;
+          const b = Math.floor(year / 100);
+          const c = year % 100;
+          const d = Math.floor(b / 4);
+          const e = b % 4;
+          const f = Math.floor((b + 8) / 25);
+          const g = Math.floor((b - f + 1) / 3);
+          const h = (19 * a + b - d - g + 15) % 30;
+          const i = Math.floor(c / 4);
+          const k = c % 4;
+          const l = (32 + 2 * e + 2 * i - h - k) % 7;
+          const m = Math.floor((a + 11 * h + 22 * l) / 451);
+          const month = Math.floor((h + l - 7 * m + 114) / 31);
+          const day = ((h + l - 7 * m + 114) % 31) + 1;
+          return new Date(year, month - 1, day);
+        },
+        _holidayCache: {},
+        getBrazilHolidaysForYear(year) {
+          if (this._holidayCache[year]) return this._holidayCache[year];
+          const map = new Map();
+          const add = (dt, name, key, isNational) => {
+            const ds = this.dateToStr(dt);
+            map.set(ds, { dateStr: ds, name, key, isNational });
+          };
+          add(new Date(year, 0, 1), "Confraternização Universal", "ano_novo", true);
+          const easter = this.computeEasterDate(year);
+          const shift = (days) => new Date(easter.getFullYear(), easter.getMonth(), easter.getDate() + days);
+          add(shift(-48), "Carnaval (segunda)", "carnaval_seg", false);
+          add(shift(-47), "Carnaval", "carnaval", false);
+          add(shift(-2), "Sexta-feira Santa", "sexta_santa", true);
+          add(easter, "Páscoa", "pascoa", false);
+          add(new Date(year, 3, 21), "Tiradentes", "tiradentes", true);
+          add(new Date(year, 4, 1), "Dia do Trabalho", "dia_trabalho", true);
+          add(shift(60), "Corpus Christi", "corpus_christi", false);
+          add(new Date(year, 8, 7), "Independência do Brasil", "independencia", true);
+          add(new Date(year, 9, 12), "Nossa Senhora Aparecida", "aparecida", true);
+          add(new Date(year, 10, 2), "Finados", "finados", true);
+          add(new Date(year, 10, 15), "Proclamação da República", "republica", true);
+          add(new Date(year, 10, 20), "Consciência Negra", "consciencia_negra", true);
+          add(new Date(year, 11, 25), "Natal", "natal", true);
+          this._holidayCache[year] = map;
+          return map;
+        },
+        getHolidayInfo(dateStr) {
+          if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return null;
+          const y = parseInt(dateStr.slice(0, 4), 10);
+          return this.getBrazilHolidaysForYear(y).get(dateStr) || null;
+        },
+        isHoliday(dateStr) {
+          return Boolean(this.getHolidayInfo(dateStr));
+        },
+        getHolidaysInMonth(year, month0) {
+          const map = this.getBrazilHolidaysForYear(year);
+          const prefix = `${year}-${this.pad2(month0 + 1)}-`;
+          const out = [];
+          for (const [ds, info] of map.entries()) {
+            if (ds.startsWith(prefix)) out.push(info);
+          }
+          out.sort((a, b) => a.dateStr < b.dateStr ? -1 : a.dateStr > b.dateStr ? 1 : 0);
+          return out;
+        },
+        getNamedDateForYear(key, year) {
+          const easter = this.computeEasterDate(year);
+          const shift = (days) => new Date(easter.getFullYear(), easter.getMonth(), easter.getDate() + days);
+          switch (key) {
+            case "ano_novo": return this.dateToStr(new Date(year, 0, 1));
+            case "carnaval_seg": return this.dateToStr(shift(-48));
+            case "carnaval": return this.dateToStr(shift(-47));
+            case "cinzas": return this.dateToStr(shift(-46));
+            case "sexta_santa": return this.dateToStr(shift(-2));
+            case "pascoa": return this.dateToStr(easter);
+            case "tiradentes": return this.dateToStr(new Date(year, 3, 21));
+            case "dia_trabalho": return this.dateToStr(new Date(year, 4, 1));
+            case "corpus_christi": return this.dateToStr(shift(60));
+            case "sao_joao": return this.dateToStr(new Date(year, 5, 24));
+            case "independencia": return this.dateToStr(new Date(year, 8, 7));
+            case "aparecida": return this.dateToStr(new Date(year, 9, 12));
+            case "finados": return this.dateToStr(new Date(year, 10, 2));
+            case "republica": return this.dateToStr(new Date(year, 10, 15));
+            case "consciencia_negra": return this.dateToStr(new Date(year, 10, 20));
+            case "vespera_natal": return this.dateToStr(new Date(year, 11, 24));
+            case "natal": return this.dateToStr(new Date(year, 11, 25));
+            case "reveillon": return this.dateToStr(new Date(year, 11, 31));
+            default: return null;
+          }
+        },
+        getNamedDateLabel(key) {
+          const labels = {
+            ano_novo: "Ano Novo",
+            carnaval_seg: "Carnaval (seg)",
+            carnaval: "Carnaval",
+            cinzas: "Quarta de Cinzas",
+            sexta_santa: "Sexta-feira Santa",
+            pascoa: "Páscoa",
+            tiradentes: "Tiradentes",
+            dia_trabalho: "Dia do Trabalho",
+            corpus_christi: "Corpus Christi",
+            sao_joao: "São João",
+            independencia: "Independência",
+            aparecida: "N. S. Aparecida",
+            finados: "Finados",
+            republica: "Proclamação da República",
+            consciencia_negra: "Consciência Negra",
+            vespera_natal: "Véspera de Natal",
+            natal: "Natal",
+            reveillon: "Réveillon"
+          };
+          return labels[key] || null;
+        },
+        nextNamedDate(key, refCal) {
+          const today = this.dateToStr(refCal);
+          const y = refCal.getFullYear();
+          const cur = this.getNamedDateForYear(key, y);
+          if (cur && cur >= today) return cur;
+          return this.getNamedDateForYear(key, y + 1);
+        },
+        isDateExcluded(dateStr, rec) {
+          if (!rec || !dateStr) return false;
+          if (rec.excludeHolidays && this.isHoliday(dateStr)) return true;
+          if (Array.isArray(rec.excludedWeekdays) && rec.excludedWeekdays.length) {
+            const d = this.parseDateStr(dateStr);
+            if (d && rec.excludedWeekdays.includes(d.getDay())) return true;
+          }
+          if (Array.isArray(rec.excludedDates) && rec.excludedDates.includes(dateStr)) return true;
+          return false;
         },
         getRecurrenceLabel(rec) {
           if (!rec || !rec.type) return null;
           const iv = Math.max(1, rec.interval || 1);
+          let base = "Recorrente";
           switch (rec.type) {
             case "daily":
-              return iv === 1 ? "Diário" : `A cada ${iv} dias`;
+              base = iv === 1 ? "Diário" : `A cada ${iv} dias`;
+              break;
             case "weekdays":
-              return "Dias úteis";
+              base = "Dias úteis";
+              break;
             case "weekends":
-              return "Fins de semana";
+              base = "Fins de semana";
+              break;
             case "weekly":
               if (rec.weekday != null && rec.weekday >= 0 && rec.weekday <= 6) {
                 const wd = WEEKDAY_NAMES_SHORT[rec.weekday].toLowerCase();
-                return iv === 1 ? `Toda ${wd}` : `A cada ${iv} sem. (${wd})`;
+                base = iv === 1 ? `Toda ${wd}` : `A cada ${iv} sem. (${wd})`;
+              } else {
+                base = iv === 1 ? "Semanal" : `A cada ${iv} semanas`;
               }
-              return iv === 1 ? "Semanal" : `A cada ${iv} semanas`;
+              break;
             case "custom_weekdays":
               if (Array.isArray(rec.days) && rec.days.length) {
-                return rec.days.map((d) => WEEKDAY_NAMES_SHORT[d] || "").filter(Boolean).join(", ");
+                base = rec.days.map((d) => WEEKDAY_NAMES_SHORT[d] || "").filter(Boolean).join(", ");
+              } else {
+                base = "Semanal";
               }
-              return "Semanal";
+              break;
             case "monthly":
-              if (rec.anchor === "start") return "Início do mês";
-              if (rec.anchor === "end") return "Fim do mês";
-              if (rec.dayOfMonth != null) {
-                return iv === 1 ? `Todo dia ${rec.dayOfMonth}` : `Dia ${rec.dayOfMonth} (/${iv}m)`;
+              if (rec.anchor === "start") base = "Início do mês";
+              else if (rec.anchor === "end") base = "Fim do mês";
+              else if (rec.dayOfMonth != null) {
+                base = iv === 1 ? `Todo dia ${rec.dayOfMonth}` : `Dia ${rec.dayOfMonth} (/${iv}m)`;
+              } else {
+                base = iv === 1 ? "Mensal" : `A cada ${iv} meses`;
               }
-              return iv === 1 ? "Mensal" : `A cada ${iv} meses`;
+              break;
             case "yearly":
-              if (rec.anchor === "start") return "Início do ano";
-              if (rec.anchor === "end") return "Fim do ano";
-              if (rec.dayOfMonth != null && rec.month != null) {
-                return `Todo ${rec.dayOfMonth} de ${MONTH_NAMES_SHORT[rec.month]}`;
+              if (rec.holidayKey && this.getNamedDateLabel(rec.holidayKey)) {
+                base = `Todo ${this.getNamedDateLabel(rec.holidayKey)}`;
+              } else if (rec.anchor === "start") base = "Início do ano";
+              else if (rec.anchor === "end") base = "Fim do ano";
+              else if (rec.dayOfMonth != null && rec.month != null) {
+                base = `Todo ${rec.dayOfMonth} de ${MONTH_NAMES_SHORT[rec.month]}`;
+              } else {
+                base = "Anual";
               }
-              return "Anual";
+              break;
             default:
-              return "Recorrente";
+              base = "Recorrente";
           }
+          const extras = [];
+          if (rec.excludeHolidays) extras.push("exc. feriados");
+          if (Array.isArray(rec.excludedWeekdays) && rec.excludedWeekdays.length) {
+            extras.push("exc. " + rec.excludedWeekdays.map((d) => (WEEKDAY_NAMES_SHORT[d] || "").toLowerCase()).filter(Boolean).join("/"));
+          }
+          if (Array.isArray(rec.excludedDates) && rec.excludedDates.length) {
+            extras.push(rec.excludedDates.length === 1 ? "1 exceção" : `${rec.excludedDates.length} exceções`);
+          }
+          return extras.length ? `${base} · ${extras.join(" · ")}` : base;
         },
-        nextOccurrenceDate(baseDateStr, rec) {
-          if (!rec) return null;
-          const today = this.todayStr();
-          let base = this.parseDateStr(baseDateStr) || this.parseDateStr(today);
-          const todayCal = this.parseDateStr(today);
-          if (base < todayCal) base = new Date(todayCal.getTime());
+        _rawNextOccurrenceDate(baseDateStr, rec) {
+          let base = this.parseDateStr(baseDateStr) || this.parseDateStr(this.todayStr());
           const iv = Math.max(1, rec.interval || 1);
-
           switch (rec.type) {
             case "daily": {
               base.setDate(base.getDate() + iv);
@@ -1702,6 +1922,10 @@
               return this.dateToStr(base);
             }
             case "yearly": {
+              if (rec.holidayKey) {
+                const hd = this.getNamedDateForYear(rec.holidayKey, base.getFullYear() + iv);
+                if (hd) return hd;
+              }
               if (rec.anchor === "end") {
                 return `${base.getFullYear() + iv}-12-31`;
               }
@@ -1717,6 +1941,19 @@
             }
           }
         },
+        nextOccurrenceDate(baseDateStr, rec) {
+          if (!rec) return null;
+          const today = this.todayStr();
+          let cursor = baseDateStr || today;
+          if (cursor < today) cursor = today;
+          for (let guard = 0; guard < 60; guard++) {
+            const next = this._rawNextOccurrenceDate(cursor, rec);
+            if (!next || next <= cursor) return next;
+            if (!this.isDateExcluded(next, rec)) return next;
+            cursor = next;
+          }
+          return this._rawNextOccurrenceDate(cursor, rec);
+        },
         doesRecurrenceMatchDate(task, targetDateStr) {
           if (!task || !task.recurrence) return false;
           const tCal = this.parseDateStr(targetDateStr);
@@ -1727,6 +1964,7 @@
           if (!bCal) return false;
 
           const rec = task.recurrence;
+          if (this.isDateExcluded(targetDateStr, rec)) return false;
           const iv = Math.max(1, rec.interval || 1);
           const dow = tCal.getDay();
 
@@ -1758,6 +1996,9 @@
             case "yearly": {
               const yDiff = tCal.getFullYear() - bCal.getFullYear();
               if (yDiff < 0 || yDiff % iv !== 0) return false;
+              if (rec.holidayKey) {
+                return targetDateStr === this.getNamedDateForYear(rec.holidayKey, tCal.getFullYear());
+              }
               if (rec.anchor === "end") return tCal.getMonth() === 11 && tCal.getDate() === 31;
               if (rec.anchor === "start") return tCal.getMonth() === 0 && tCal.getDate() === 1;
               const mo = rec.month != null ? rec.month : bCal.getMonth();
@@ -1774,33 +2015,39 @@
           const tCal = new Date();
           tCal.setHours(0, 0, 0, 0);
           if (!rec) return this.dateToStr(tCal);
+          let cand;
           switch (rec.type) {
             case "weekdays": {
               while (tCal.getDay() === 0 || tCal.getDay() === 6) tCal.setDate(tCal.getDate() + 1);
-              return this.dateToStr(tCal);
+              cand = this.dateToStr(tCal);
+              break;
             }
             case "weekends": {
               while (tCal.getDay() !== 0 && tCal.getDay() !== 6) tCal.setDate(tCal.getDate() + 1);
-              return this.dateToStr(tCal);
+              cand = this.dateToStr(tCal);
+              break;
             }
             case "weekly": {
               if (rec.weekday != null) {
                 while (tCal.getDay() !== rec.weekday) tCal.setDate(tCal.getDate() + 1);
               }
-              return this.dateToStr(tCal);
+              cand = this.dateToStr(tCal);
+              break;
             }
             case "custom_weekdays": {
               if (Array.isArray(rec.days) && rec.days.length) {
                 for (let i = 0; i < 8; i++) {
-                  if (rec.days.includes(tCal.getDay())) return this.dateToStr(tCal);
+                  if (rec.days.includes(tCal.getDay())) break;
                   tCal.setDate(tCal.getDate() + 1);
                 }
               }
-              return this.dateToStr(tCal);
+              cand = this.dateToStr(tCal);
+              break;
             }
             case "monthly": {
               if (rec.anchor === "end") {
-                return this.dateToStr(new Date(tCal.getFullYear(), tCal.getMonth() + 1, 0));
+                cand = this.dateToStr(new Date(tCal.getFullYear(), tCal.getMonth() + 1, 0));
+                break;
               }
               const dom = rec.anchor === "start" ? 1 : (rec.dayOfMonth || tCal.getDate());
               if (tCal.getDate() > dom) {
@@ -1809,21 +2056,34 @@
               }
               const maxDay = new Date(tCal.getFullYear(), tCal.getMonth() + 1, 0).getDate();
               tCal.setDate(Math.min(dom, maxDay));
-              return this.dateToStr(tCal);
+              cand = this.dateToStr(tCal);
+              break;
             }
             case "yearly": {
-              if (rec.anchor === "end") return `${tCal.getFullYear()}-12-31`;
+              if (rec.holidayKey) {
+                cand = this.nextNamedDate(rec.holidayKey, tCal) || this.dateToStr(tCal);
+                break;
+              }
+              if (rec.anchor === "end") {
+                cand = `${tCal.getFullYear()}-12-31`;
+                break;
+              }
               const mo = rec.anchor === "start" ? 0 : (rec.month != null ? rec.month : tCal.getMonth());
               const day = rec.anchor === "start" ? 1 : (rec.dayOfMonth || tCal.getDate());
-              let cand = new Date(tCal.getFullYear(), mo, Math.min(day, new Date(tCal.getFullYear(), mo + 1, 0).getDate()));
-              if (cand < tCal) {
-                cand = new Date(tCal.getFullYear() + 1, mo, Math.min(day, new Date(tCal.getFullYear() + 1, mo + 1, 0).getDate()));
+              let c2 = new Date(tCal.getFullYear(), mo, Math.min(day, new Date(tCal.getFullYear(), mo + 1, 0).getDate()));
+              if (c2 < tCal) {
+                c2 = new Date(tCal.getFullYear() + 1, mo, Math.min(day, new Date(tCal.getFullYear() + 1, mo + 1, 0).getDate()));
               }
-              return this.dateToStr(cand);
+              cand = this.dateToStr(c2);
+              break;
             }
             default:
-              return this.dateToStr(tCal);
+              cand = this.dateToStr(tCal);
           }
+          if (this.isDateExcluded(cand, rec)) {
+            return this.nextOccurrenceDate(cand, rec) || cand;
+          }
+          return cand;
         },
         formatDurationCompact(ms) {
           const totalMin = Math.max(1, Math.round(ms / 60000));
@@ -2104,7 +2364,8 @@
               }
             }
             if (!res.recurrence) {
-              const wdListRe = /\b(?:toda|todo|todas\s+as|todos\s+os|aos)\s+((?:(?:domingo|dom|segunda(?:-feira)?|seg|terca(?:-feira)?|ter|quarta(?:-feira)?|qua|quinta(?:-feira)?|qui|sexta(?:-feira)?|sex|sabado|sab)(?:\s*(?:,|e)\s*)?)+)\b/g;
+              const wdTok = "(?:domingo|dom|segunda(?:-feira)?|seg|terca(?:-feira)?|ter|quarta(?:-feira)?|qua|quinta(?:-feira)?|qui|sexta(?:-feira)?|sex|sabado|sab)";
+              const wdListRe = new RegExp("\\b(?:toda|todo|todas\\s+as|todos\\s+os|aos)\\s+(" + wdTok + "(?:\\s*(?:,|e)\\s*" + wdTok + ")*)\\b", "g");
               const wlm = wdListRe.exec(norm);
               if (wlm) {
                 const sp = tryClaim(wlm.index, wlm.index + wlm[0].length);
@@ -2156,6 +2417,128 @@
                   else if (g.includes("mes") || g.includes("mensal")) res.recurrence = { type: "monthly", interval: 1 };
                   else res.recurrence = { type: "yearly", interval: 1 };
                   commitSpan(sp);
+                }
+              }
+            }
+
+            const NAMED_HOLIDAY_RULES = [
+              { key: "vespera_natal", re: /\b(?:(?:na|no|para\s+a|pra|pro|em)\s+)?vespera\s+de\s+natal\b/g, isHoliday: false },
+              { key: "vespera_natal", re: /\b(?:(?:na|no|para\s+a|pra|pro|em)\s+)?noite\s+de\s+natal\b/g, isHoliday: false },
+              { key: "reveillon", re: /\b(?:(?:na|no|para\s+o|pro|pra|em)\s+)?(?:reveillon|vespera\s+de\s+ano[\s-]+novo|virada\s+de\s+ano|virada\s+do\s+ano)\b/g, isHoliday: false },
+              { key: "ano_novo", re: /\b(?:(?:na|no|para\s+o|pro|pra|em)\s+)?(?:ano[\s-]+novo|confraternizacao(?:\s+universal)?)\b/g, isHoliday: true },
+              { key: "carnaval_seg", re: /\b(?:(?:na|no|para\s+a|pra|pro|em)\s+)?segunda(?:-feira)?\s+de\s+carnaval\b/g, isHoliday: true },
+              { key: "carnaval", re: /\b(?:(?:na|no|para\s+o|pro|pra|em)\s+)?(?:terca(?:-feira)?\s+de\s+)?carnaval\b/g, isHoliday: true },
+              { key: "cinzas", re: /\b(?:(?:na|no|para\s+a|pra|pro|em)\s+)?quarta(?:-feira)?\s+de\s+cinzas\b/g, isHoliday: false },
+              { key: "sexta_santa", re: /\b(?:(?:na|no|para\s+a|pra|pro|em)\s+)?(?:sexta(?:-feira)?\s+santa|paixao\s+de\s+cristo)\b/g, isHoliday: true },
+              { key: "pascoa", re: /\b(?:(?:na|no|para\s+a|pra|pro|em)\s+)?(?:domingo\s+de\s+)?pascoa\b/g, isHoliday: true },
+              { key: "tiradentes", re: /\b(?:(?:na|no|para\s+o|pro|pra|em)\s+)?(?:feriado\s+de\s+)?tiradentes\b/g, isHoliday: true },
+              { key: "dia_trabalho", re: /\b(?:(?:na|no|para\s+o|pro|pra|em)\s+)?dia\s+do\s+trabalh(?:o|ador)\b/g, isHoliday: true },
+              { key: "corpus_christi", re: /\b(?:(?:na|no|para\s+o|pro|pra|em)\s+)?corpus\s+christi\b/g, isHoliday: true },
+              { key: "sao_joao", re: /\b(?:(?:na|no|para\s+o|pro|pra|em)\s+)?(?:dia\s+de\s+)?sao\s+joao\b/g, isHoliday: false },
+              { key: "independencia", re: /\b(?:(?:na|no|para\s+a|pra|pro|em)\s+)?(?:dia\s+da\s+)?independencia(?:\s+do\s+brasil)?\b/g, isHoliday: true },
+              { key: "aparecida", re: /\b(?:(?:na|no|para\s+a|pra|pro|em)\s+)?(?:nossa\s+senhora\s+aparecida|dia\s+das\s+criancas)\b/g, isHoliday: true },
+              { key: "finados", re: /\b(?:(?:na|no|para\s+o|pro|pra|em)\s+)?(?:dia\s+d(?:e|os)\s+)?finados\b/g, isHoliday: true },
+              { key: "republica", re: /\b(?:(?:na|no|para\s+a|pra|pro|em)\s+)?proclamacao\s+da\s+republica\b/g, isHoliday: true },
+              { key: "consciencia_negra", re: /\b(?:(?:na|no|para\s+a|pra|pro|em)\s+)?(?:dia\s+(?:da|de)\s+)?(?:zumbi\s+e\s+da\s+)?consciencia\s+negra\b/g, isHoliday: true },
+              { key: "natal", re: /\b(?:(?:na|no|para\s+o|pro|pra|em)\s+)?(?:dia\s+de\s+)?natal\b/g, isHoliday: true }
+            ];
+            if (!res.recurrence) {
+              const recHolRe = /\b(?:tod[oa]s?\s+(?:os\s+|as\s+)?)\s*(vespera\s+de\s+natal|reveillon|vespera\s+de\s+ano[\s-]+novo|ano[\s-]+novo|carnaval|sexta(?:-feira)?\s+santa|paixao\s+de\s+cristo|pascoa|tiradentes|dia\s+do\s+trabalh(?:o|ador)|corpus\s+christi|sao\s+joao|independencia(?:\s+do\s+brasil)?|nossa\s+senhora\s+aparecida|finados|proclamacao\s+da\s+republica|consciencia\s+negra|natal)\b/g;
+              const rhm = recHolRe.exec(norm);
+              if (rhm) {
+                const sp = tryClaim(rhm.index, rhm.index + rhm[0].length);
+                if (sp) {
+                  const phrase = rhm[1];
+                  for (const hr of NAMED_HOLIDAY_RULES) {
+                    hr.re.lastIndex = 0;
+                    if (hr.re.test(phrase)) {
+                      res.recurrence = { type: "yearly", interval: 1, holidayKey: hr.key };
+                      commitSpan(sp, "holiday");
+                      break;
+                    }
+                  }
+                }
+              }
+            }
+
+            // 5a-exc. Recurrence exceptions (parsed before one-off dates so "exceto natal" / "exceto domingo" / "menos dia 06/01" aren't consumed as dueDate)
+            if (res.recurrence) {
+              const excHolRe = /,?\s*\b(?:menos|exceto|salvo|sem|nao\s+(?:nos|nas|em|no|na)|tirando|fora)\s+(?:nos?\s+|nas?\s+|os?\s+|as?\s+|em\s+|no\s+|na\s+)?feriados?(?:\s+nacionais?)?\b/g;
+              let ehm;
+              while ((ehm = excHolRe.exec(norm)) !== null) {
+                const sp = tryClaim(ehm.index, ehm.index + ehm[0].length);
+                if (sp) {
+                  res.recurrence.excludeHolidays = true;
+                  commitSpan(sp, "exception");
+                }
+              }
+              const excNamedRe = /,?\s*\b(?:menos|exceto|salvo|tirando|fora)\s+(?:nos?\s+|nas?\s+|os?\s+|as?\s+|em\s+|no\s+|na\s+)?(vespera\s+de\s+natal|reveillon|vespera\s+de\s+ano[\s-]+novo|ano[\s-]+novo|carnaval|sexta(?:-feira)?\s+santa|paixao\s+de\s+cristo|pascoa|tiradentes|dia\s+do\s+trabalh(?:o|ador)|corpus\s+christi|independencia(?:\s+do\s+brasil)?|nossa\s+senhora\s+aparecida|finados|proclamacao\s+da\s+republica|consciencia\s+negra|natal)\b/g;
+              let enm;
+              while ((enm = excNamedRe.exec(norm)) !== null) {
+                const sp = tryClaim(enm.index, enm.index + enm[0].length);
+                if (sp) {
+                  for (const hr of NAMED_HOLIDAY_RULES) {
+                    hr.re.lastIndex = 0;
+                    if (hr.re.test(enm[1])) {
+                      const nd = DateUtils.nextNamedDate(hr.key, todayCal);
+                      if (nd) {
+                        if (!Array.isArray(res.recurrence.excludedDates)) res.recurrence.excludedDates = [];
+                        if (!res.recurrence.excludedDates.includes(nd)) res.recurrence.excludedDates.push(nd);
+                        res.recurrence.excludedDates.sort();
+                        commitSpan(sp, "exception");
+                      }
+                      break;
+                    }
+                  }
+                }
+              }
+              const excSlashRe = /,?\s*\b(?:menos|exceto|salvo|tirando|fora)\s+(?:no\s+|na\s+|em\s+)?(?:dia\s+)?(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/g;
+              let esm;
+              while ((esm = excSlashRe.exec(norm)) !== null) {
+                const d = parseInt(esm[1], 10);
+                const mo = parseInt(esm[2], 10);
+                if (d >= 1 && d <= 31 && mo >= 1 && mo <= 12) {
+                  const sp = tryClaim(esm.index, esm.index + esm[0].length);
+                  if (sp) {
+                    let y = todayCal.getFullYear();
+                    if (esm[3]) {
+                      y = parseInt(esm[3], 10);
+                      if (y < 100) y += 2000;
+                    }
+                    const maxD = new Date(y, mo, 0).getDate();
+                    let cand = new Date(y, mo - 1, Math.min(d, maxD));
+                    if (!esm[3] && cand < todayCal) {
+                      cand = new Date(y + 1, mo - 1, Math.min(d, new Date(y + 1, mo, 0).getDate()));
+                    }
+                    const ds = DateUtils.dateToStr(cand);
+                    if (!Array.isArray(res.recurrence.excludedDates)) res.recurrence.excludedDates = [];
+                    if (!res.recurrence.excludedDates.includes(ds)) res.recurrence.excludedDates.push(ds);
+                    res.recurrence.excludedDates.sort();
+                    commitSpan(sp, "exception");
+                  }
+                }
+              }
+              const eWdTok = "(?:domingos?|dom|segundas?(?:-feira)?|seg|tercas?(?:-feira)?|ter|quartas?(?:-feira)?|qua|quintas?(?:-feira)?|qui|sextas?(?:-feira)?|sex|sabados?|sab)";
+              const excWdRe = new RegExp(",?\\s*\\b(?:menos|exceto|salvo|tirando|fora)\\s+(?:n[ao]s?\\s+|os?\\s+|as?\\s+)?(" + eWdTok + "(?:\\s*(?:,|e)\\s*" + eWdTok + ")*)\\b", "g");
+              let ewm;
+              while ((ewm = excWdRe.exec(norm)) !== null) {
+                const sp = tryClaim(ewm.index, ewm.index + ewm[0].length);
+                if (sp) {
+                  const dRe = /\b(domingos?|dom|segundas?(?:-feira)?|seg|tercas?(?:-feira)?|ter|quartas?(?:-feira)?|qua|quintas?(?:-feira)?|qui|sextas?(?:-feira)?|sex|sabados?|sab)\b/g;
+                  const exDays = [];
+                  let dm;
+                  while ((dm = dRe.exec(ewm[1])) !== null) {
+                    const idx = WEEKDAY_MAP[dm[1]];
+                    if (idx !== undefined && !exDays.includes(idx)) exDays.push(idx);
+                  }
+                  if (exDays.length) {
+                    if (!Array.isArray(res.recurrence.excludedWeekdays)) res.recurrence.excludedWeekdays = [];
+                    for (const dx of exDays) {
+                      if (!res.recurrence.excludedWeekdays.includes(dx)) res.recurrence.excludedWeekdays.push(dx);
+                    }
+                    res.recurrence.excludedWeekdays.sort((a, b) => a - b);
+                    commitSpan(sp, "exception");
+                  }
                 }
               }
             }
@@ -2275,6 +2658,23 @@
                     }
                     res.dueDate = DateUtils.dateToStr(cand);
                     commitSpan(sp);
+                  }
+                }
+              }
+            }
+            if (!res.dueDate) {
+              for (const hr of NAMED_HOLIDAY_RULES) {
+                hr.re.lastIndex = 0;
+                const hm = hr.re.exec(norm);
+                if (hm) {
+                  const sp = tryClaim(hm.index, hm.index + hm[0].length);
+                  if (sp) {
+                    const nd = DateUtils.nextNamedDate(hr.key, todayCal);
+                    if (nd) {
+                      res.dueDate = nd;
+                      commitSpan(sp, "holiday");
+                      break;
+                    }
                   }
                 }
               }
@@ -2558,9 +2958,19 @@
             if (task.completed) parts.push("concluida arquivada");
             if (task.isDraft) parts.push("rascunho");
             if (task.deletedAt != null) parts.push("lixeira");
+            if (task.dueDate) {
+              const hi = DateUtils.getHolidayInfo(task.dueDate);
+              if (hi) parts.push("feriado", hi.name);
+              if (task.dueDate.endsWith("-12-31")) parts.push("reveillon vespera de ano novo");
+            }
             if (task.recurrence) {
               const rl = DateUtils.getRecurrenceLabel(task.recurrence);
               if (rl) parts.push("recorrente", rl);
+              if (task.recurrence.excludeHolidays) parts.push("exceto feriados sem feriados");
+              if (task.recurrence.holidayKey) {
+                const nl = DateUtils.getNamedDateLabel(task.recurrence.holidayKey);
+                if (nl) parts.push(nl);
+              }
             }
             if (DateUtils.isTaskOverdue(task, now)) parts.push("atrasada");
 
@@ -3671,9 +4081,14 @@
               const ds = `${dpYear}-${DateUtils.pad2(dpMonth0 + 1)}-${DateUtils.pad2(day)}`;
               const isToday = ds === todayS;
               const isSel = ds === selDate;
+              const isHol = DateUtils.isHoliday(ds);
               const cell = document.createElement("button");
               cell.type = "button";
-              cell.className = "dp-cell" + (isSel ? " selected" : isToday ? " today" : "");
+              cell.className = "dp-cell" + (isSel ? " selected" : isToday ? " today" : isHol ? " holiday" : "");
+              if (isHol) {
+                const hi = DateUtils.getHolidayInfo(ds);
+                if (hi) cell.title = hi.name;
+              }
               cell.textContent = String(day);
               cell.addEventListener("click", () => {
                 selDate = ds;
@@ -3770,7 +4185,17 @@
                 active ? "var(--mono-cyan)" : "var(--text-secondary)",
                 active ? "var(--mono-cyan-border)" : "var(--border-subtle)",
                 () => {
+                  const prevExc = selRec ? {
+                    excludeHolidays: selRec.excludeHolidays,
+                    excludedWeekdays: selRec.excludedWeekdays,
+                    excludedDates: selRec.excludedDates
+                  } : null;
                   selRec = ro.make();
+                  if (selRec && prevExc) {
+                    if (prevExc.excludeHolidays) selRec.excludeHolidays = true;
+                    if (Array.isArray(prevExc.excludedWeekdays) && prevExc.excludedWeekdays.length) selRec.excludedWeekdays = prevExc.excludedWeekdays.slice();
+                    if (Array.isArray(prevExc.excludedDates) && prevExc.excludedDates.length) selRec.excludedDates = prevExc.excludedDates.slice();
+                  }
                   if (selRec && !selDate) selDate = DateUtils.inferInitialDueDateForRecurrence(selRec);
                   refreshAll();
                 }
@@ -3778,6 +4203,101 @@
               recFlow.appendChild(chip);
             }
           }
+
+          const excWrap = document.createElement("div");
+          excWrap.style.cssText = "margin-bottom:14px;display:none;";
+          body.appendChild(excWrap);
+
+          const origRefreshAll = refreshAll;
+          refreshAll = function () {
+            origRefreshAll();
+            excWrap.innerHTML = "";
+            if (!selRec) {
+              excWrap.style.display = "none";
+              return;
+            }
+            excWrap.style.display = "block";
+            const excLbl = document.createElement("div");
+            excLbl.style.cssText = "font-size:11.5px;font-weight:700;color:var(--text-muted);margin-bottom:6px;";
+            excLbl.textContent = "EXCEÇÕES";
+            excWrap.appendChild(excLbl);
+
+            const excRow = document.createElement("div");
+            excRow.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;align-items:center;";
+            const holOn = Boolean(selRec.excludeHolidays);
+            const holChip = makeChipButton(
+              holOn ? "check" : "calendar",
+              "Pular feriados nacionais",
+              holOn ? "var(--mono-purple-soft)" : "var(--bg-input)",
+              holOn ? "var(--mono-purple)" : "var(--text-secondary)",
+              holOn ? "var(--mono-purple-border)" : "var(--border-subtle)",
+              () => {
+                selRec.excludeHolidays = !selRec.excludeHolidays;
+                refreshAll();
+              }
+            );
+            excRow.appendChild(holChip);
+
+            if (selDate) {
+              const exDates = Array.isArray(selRec.excludedDates) ? selRec.excludedDates : [];
+              const dateAlreadyExc = exDates.includes(selDate);
+              if (!dateAlreadyExc) {
+                const addExcBtn = makeChipButton(
+                  "x",
+                  `Exceto ${DateUtils.formatDateLabel(selDate, null)}`,
+                  "var(--bg-input)",
+                  "var(--text-secondary)",
+                  "var(--border-subtle)",
+                  () => {
+                    if (!Array.isArray(selRec.excludedDates)) selRec.excludedDates = [];
+                    selRec.excludedDates.push(selDate);
+                    selRec.excludedDates.sort();
+                    refreshAll();
+                  }
+                );
+                excRow.appendChild(addExcBtn);
+              }
+            }
+            excWrap.appendChild(excRow);
+
+            const exDates = Array.isArray(selRec.excludedDates) ? selRec.excludedDates : [];
+            const exWds = Array.isArray(selRec.excludedWeekdays) ? selRec.excludedWeekdays : [];
+            if (exDates.length || exWds.length) {
+              const chipsList = document.createElement("div");
+              chipsList.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;";
+              for (const wd of exWds) {
+                const wdChip = makeChipButton(
+                  "x",
+                  `Exc. ${WEEKDAY_NAMES_SHORT[wd]}`,
+                  "var(--mono-orange-soft)",
+                  "var(--mono-orange)",
+                  "var(--mono-orange-border)",
+                  () => {
+                    selRec.excludedWeekdays = selRec.excludedWeekdays.filter((x) => x !== wd);
+                    refreshAll();
+                  }
+                );
+                chipsList.appendChild(wdChip);
+              }
+              for (const ds of exDates) {
+                const hi = DateUtils.getHolidayInfo(ds);
+                const dLbl = hi ? hi.name : DateUtils.formatDateLabel(ds, null);
+                const dChip = makeChipButton(
+                  "x",
+                  `Exc. ${dLbl}`,
+                  "var(--mono-orange-soft)",
+                  "var(--mono-orange)",
+                  "var(--mono-orange-border)",
+                  () => {
+                    selRec.excludedDates = selRec.excludedDates.filter((x) => x !== ds);
+                    refreshAll();
+                  }
+                );
+                chipsList.appendChild(dChip);
+              }
+              excWrap.appendChild(chipsList);
+            }
+          };
 
           refreshAll();
 
@@ -3920,11 +4440,11 @@
       function showWelcomeDialog(onDone) {
         openExpressiveModal("Bem-vindo ao Tarefas", (body, dismiss) => {
           const tips = [
-            ["Agendamento natural", "Digite \"Reunião amanhã às 14h\", \"toda segunda e quarta\" ou \"todo dia 10\".", "var(--mono-yellow)"],
-            ["Prefixos rápidos", "Use ! no início para rascunho, #tag para organizar e :1 / :2 / :3 para prioridade.", "var(--mono-purple)"],
-            ["Etapas em linha", "Escreva \"1. Comprar pão, 2. Passar café\" para criar checklist instantâneo.", "var(--mono-cyan)"],
-            ["Gestos rápidos", "Deslize o card para a direita para arquivar ou para a esquerda para enviar à lixeira.", "var(--mono-green)"],
-            ["Armazenamento IndexedDB + JSON", "Seus dados ficam salvos localmente no IndexedDB e podem ser exportados em JSON v3.", "var(--mono-orange)"]
+            ["Agendamento natural", "Digite \"Reunião amanhã às 14h\", \"Ir à praia no reveillon\" ou \"toda seg, qua e sex, menos nos feriados\".", "var(--mono-yellow)"],
+            ["Feriados e exceções", "Feriados nacionais do Brasil ganham destaque no calendário e podem ser pulados em recorrências.", "var(--mono-purple)"],
+            ["Prefixos rápidos", "Use ! no início para rascunho, #tag para organizar e :1 / :2 / :3 para prioridade.", "var(--mono-cyan)"],
+            ["Etapas em linha", "Escreva \"1. Comprar pão, 2. Passar café\" para criar checklist instantâneo.", "var(--mono-green)"],
+            ["Gestos e JSON v3", "Deslize o card para arquivar/excluir. Dados salvos no IndexedDB com exportação JSON v3.", "var(--mono-orange)"]
           ];
           for (const [title, desc, color] of tips) {
             const card = document.createElement("div");
@@ -4290,7 +4810,7 @@
           trash: ["Lixeira", ""],
           settings: ["Configurações", ""],
           tags: ["Gerenciar tags", ""],
-          changelog: ["Changelog", "Versão 3.1.0"]
+          changelog: ["Changelog", "Versão 4.0.0"]
         };
         return map[state.activeCategory] || ["Tarefas", ""];
       }
@@ -5046,16 +5566,25 @@
           const ds = `${state.calYear}-${DateUtils.pad2(state.calMonth0 + 1)}-${DateUtils.pad2(day)}`;
           const isToday = ds === todayS;
           const isSel = ds === state.calSelectedDate;
+          const holidayInfo = DateUtils.getHolidayInfo(ds);
+          const isHoliday = Boolean(holidayInfo);
           const dayTasks = getTasksForCalendarDate(store, ds);
 
           const cell = document.createElement("button");
           cell.type = "button";
-          cell.className = "cal-cell" + (isSel ? " selected" : isToday ? " today" : "");
+          cell.className = "cal-cell" + (isSel ? " selected" : "") + (!isSel && isToday ? " today" : "") + (!isSel && isHoliday ? " holiday" : "");
+          if (holidayInfo) cell.title = holidayInfo.name;
+
+          if (isHoliday) {
+            const hDot = document.createElement("span");
+            hDot.className = "cal-holiday-dot";
+            cell.appendChild(hDot);
+          }
 
           const num = document.createElement("div");
           num.className = "cal-day-num";
-          num.style.fontWeight = (isSel || isToday) ? "700" : "400";
-          num.style.color = isSel ? "var(--accent-btn-fg)" : isToday ? "var(--mono-yellow)" : "var(--text-primary)";
+          num.style.fontWeight = (isSel || isToday || isHoliday) ? "700" : "400";
+          num.style.color = isSel ? "var(--accent-btn-fg)" : isHoliday ? "var(--mono-purple)" : isToday ? "var(--mono-yellow)" : "var(--text-primary)";
           num.textContent = String(day);
           cell.appendChild(num);
 
@@ -5118,6 +5647,30 @@
         }
         calCard.appendChild(grid);
 
+        const monthHolidays = DateUtils.getHolidaysInMonth(state.calYear, state.calMonth0);
+        if (monthHolidays.length) {
+          const holList = document.createElement("div");
+          holList.className = "cal-holiday-list";
+          for (const hi of monthHolidays) {
+            const pill = document.createElement("button");
+            pill.type = "button";
+            pill.className = "cal-holiday-pill";
+            const dayNum = parseInt(hi.dateStr.slice(8, 10), 10);
+            const dot = document.createElement("span");
+            dot.style.cssText = "width:5px;height:5px;border-radius:99px;background:var(--mono-purple);flex-shrink:0;";
+            const txt = document.createElement("span");
+            txt.textContent = `${DateUtils.pad2(dayNum)}/${DateUtils.pad2(state.calMonth0 + 1)} ${hi.name}`;
+            pill.appendChild(dot);
+            pill.appendChild(txt);
+            pill.addEventListener("click", () => {
+              state.calSelectedDate = hi.dateStr;
+              renderAll();
+            });
+            holList.appendChild(pill);
+          }
+          calCard.appendChild(holList);
+        }
+
         // Selected day header
         const dayHdr = document.createElement("div");
         dayHdr.className = "cal-day-hdr-row";
@@ -5137,6 +5690,20 @@
           dayHdr.appendChild(goTodayBtn);
         }
         col.appendChild(dayHdr);
+
+        const selHoliday = DateUtils.getHolidayInfo(state.calSelectedDate);
+        if (selHoliday) {
+          const banner = document.createElement("div");
+          banner.className = "cal-day-holiday-banner";
+          const iconWrap = document.createElement("span");
+          iconWrap.style.cssText = "display:inline-flex;flex-shrink:0;";
+          iconWrap.innerHTML = svgIcon("calendar", 15, "var(--mono-purple)");
+          const lbl = document.createElement("span");
+          lbl.textContent = `${selHoliday.name} · ${selHoliday.isNational ? "Feriado nacional" : "Feriado / Ponto facultativo"}`;
+          banner.appendChild(iconWrap);
+          banner.appendChild(lbl);
+          col.appendChild(banner);
+        }
 
         const entries = getTasksForCalendarDate(store, state.calSelectedDate);
         if (!entries.length) {
@@ -5242,7 +5809,7 @@
         col.appendChild(dataCard);
 
         // 5. Sobre e Guia
-        const aboutCard = makeSettingsCard("SOBRE E GUIA", "App de tarefas com linguagem natural · Versão 3.1.0");
+        const aboutCard = makeSettingsCard("SOBRE E GUIA", "App de tarefas com linguagem natural · Versão 4.0.0");
         const guideBtn = makeChipButton("sparkles", "Abrir guia rápido", "var(--bg-input)", "var(--text-primary)", "var(--border-subtle)", () => showWelcomeDialog());
         guideBtn.style.cssText += ";width:100%;padding:10px 16px;margin-bottom:10px;";
         aboutCard.appendChild(guideBtn);
@@ -5270,6 +5837,14 @@
       }
 
       const CHANGELOG_MD = `# Changelog
+
+## 4.0.0 - 2026-12-30 - 05:25: 3 mudanças
+- Suporte a feriados nacionais do Brasil e exceções em agendamentos e linguagem natural
+  - Reconhecimento de datas festivas (ex.: \`no reveillon\`, \`no natal\`, \`na páscoa\`, \`no carnaval\`, \`em tiradentes\`)
+  - Exceções em recorrências via texto (\`menos nos feriados\`, \`exceto natal\`, \`exceto sexta\`, \`menos dia 25/12\`) e pelo modal de agendamento
+  - Correção do suporte a dias abreviados (\`seg\`, \`qua\`, \`sex\`) no parser Android
+- Destaque visual em roxo para feriados no calendário, lista de feriados do mês e banner no painel do dia
+- Atualização sincronizada da versão para \`4.0.0\`
 
 ## 3.1.0 - 2026-12-29 - 08:11: 2 mudanças
 - Aumento do tamanho dos dias no calendário para exibir mais indicadores de tarefas
@@ -5393,7 +5968,7 @@
             const verPill = document.createElement("span");
             verPill.style.cssText = "font-size:11.5px;font-weight:700;padding:4px 10px;border-radius:99px;background:var(--mono-yellow-soft);color:var(--mono-yellow);border:1px solid var(--mono-yellow-border);";
             const topVerMatch = String(mdText || "").match(/##\s+([0-9]+\.[0-9]+\.[0-9]+)/);
-            verPill.textContent = topVerMatch ? "v" + topVerMatch[1] : "v3.1.0";
+            verPill.textContent = topVerMatch ? "v" + topVerMatch[1] : "v4.0.0";
             hdrRow.appendChild(h1);
             hdrRow.appendChild(verPill);
             container.appendChild(hdrRow);
@@ -6268,6 +6843,8 @@
           if (h.type === "tag") cls = "hl-tag";
           else if (h.type === "draft") cls = "hl-draft";
           else if (h.type === "steps") cls = "hl-steps";
+          else if (h.type === "holiday") cls = "hl-holiday";
+          else if (h.type === "exception") cls = "hl-exception";
           else if (h.type === "priority_high") cls = "hl-priority-high";
           else if (h.type === "priority_medium") cls = "hl-priority-medium";
           else if (h.type === "priority_low") cls = "hl-priority-low";
