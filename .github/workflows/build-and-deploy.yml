@@ -62,32 +62,43 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y curl unzip zip ca-certificates
 
-      - name: Configurar keystore de assinatura (opcional via secrets)
-        id: signing
+      - name: Configurar keystore pré-definida via secrets
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASS: ${{ secrets.KEY_PASS }}
         run: |
-          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASS" ]; then
-            mkdir -p .build
-            printf '%s' "$KEYSTORE_BASE64" | base64 -d > .build/release.keystore
-            echo "keystore=.build/release.keystore" >> "$GITHUB_OUTPUT"
-            echo "use_custom=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "use_custom=false" >> "$GITHUB_OUTPUT"
+          set -euo pipefail
+          RESOLVED_STORE_PASS="${KEYSTORE_PASS:-$KEY_PASS}"
+          RESOLVED_KEY_PASS="${KEY_PASS:-$KEYSTORE_PASS}"
+          MISSING=()
+          [ -z "$KEYSTORE_BASE64" ] && MISSING+=("KEYSTORE_BASE64")
+          [ -z "$KEY_ALIAS" ] && MISSING+=("KEY_ALIAS")
+          [ -z "$RESOLVED_STORE_PASS" ] && MISSING+=("KEYSTORE_PASS")
+          [ -z "$RESOLVED_KEY_PASS" ] && MISSING+=("KEY_PASS")
+          if [ "${#MISSING[@]}" -gt 0 ]; then
+            echo "Secrets obrigatórios ausentes para assinatura do APK: ${MISSING[*]}" >&2
+            exit 1
+          fi
+          mkdir -p .build
+          printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > .build/release.keystore
+          if [ ! -s .build/release.keystore ]; then
+            echo "Erro: KEYSTORE_BASE64 gerou um arquivo vazio ou inválido." >&2
+            exit 1
           fi
 
       - name: Compilar APK Release
         env:
-          CUSTOM_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          CUSTOM_STORE_PASS: ${{ secrets.KEYSTORE_PASS }}
           CUSTOM_KEY_PASS: ${{ secrets.KEY_PASS }}
         run: |
-          if [ "${{ steps.signing.outputs.use_custom }}" = "true" ]; then
-            make release ANDROID_HOME="$(pwd)/.build/android-sdk" KEYSTORE="$(pwd)/.build/release.keystore" KEY_ALIAS="$CUSTOM_KEY_ALIAS" KEY_PASS="$CUSTOM_KEY_PASS"
-          else
-            make release ANDROID_HOME="$(pwd)/.build/android-sdk"
-          fi
+          RESOLVED_STORE_PASS="${CUSTOM_STORE_PASS:-$CUSTOM_KEY_PASS}"
+          RESOLVED_KEY_PASS="${CUSTOM_KEY_PASS:-$CUSTOM_STORE_PASS}"
+          export STORE_PASS="$RESOLVED_STORE_PASS"
+          export KEY_PASS="$RESOLVED_KEY_PASS"
+          make release ANDROID_HOME="$(pwd)/.build/android-sdk" KEYSTORE="$(pwd)/.build/release.keystore"
           cp .build/out/app-release.apk ".build/out/${{ steps.meta.outputs.apk_name }}"
           (cd .build/out && sha256sum "${{ steps.meta.outputs.apk_name }}" > SHA256SUMS.txt)
 

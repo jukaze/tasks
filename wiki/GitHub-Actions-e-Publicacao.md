@@ -7,7 +7,7 @@ O repositório usa o workflow `.github/workflows/build-and-deploy.yml` para auto
 ## Gatilhos
 
 - Push nas branches `main` ou `master`
-- Push de tags no formato `v*` (ex.: `v4.0.1`)
+- Push de tags no formato `v*` (ex.: `v4.0.2`)
 - Execução manual em **Actions → Build APK, Release & GitHub Pages → Run workflow**
 
 ---
@@ -18,8 +18,8 @@ O repositório usa o workflow `.github/workflows/build-and-deploy.yml` para auto
 
 - Lê `VERSION_NAME` e `VERSION_CODE` do `Makefile`.
 - Faz cache de `.build/jdk` e `.build/android-sdk`.
+- Decodifica a keystore em Base64 configurada nos secrets do repositório (`KEYSTORE_BASE64`, `KEYSTORE_PASS`, `KEY_ALIAS` e `KEY_PASS`).
 - Executa `make release` garantindo o uso de `.build/android-sdk`.
-- Usa keystore customizada se os secrets `KEYSTORE_BASE64`, `KEY_ALIAS` e `KEY_PASS` estiverem configurados; caso contrário, gera uma keystore local automaticamente.
 - Extrai as notas da versão correspondente do `CHANGELOG.md`.
 - Publica `tarefas-vX.Y.Z.apk` e `SHA256SUMS.txt` nos artefatos da execução e na aba **Releases**.
 
@@ -43,7 +43,8 @@ O repositório usa o workflow `.github/workflows/build-and-deploy.yml` para auto
 1. **GitHub Pages:** acesse **Settings → Pages → Build and deployment → Source** e selecione **GitHub Actions**.
 2. **Wiki:** ative a aba **Wiki** em **Settings → Features → Wikis** e crie a primeira página manualmente uma única vez para que o repositório `.wiki.git` seja inicializado pelo GitHub.
 3. **Permissões:** em **Settings → Actions → General → Workflow permissions**, selecione **Read and write permissions**.
-4. **Assinatura fixa do APK (opcional):** em **Settings → Secrets and variables → Actions**, adicione:
-   - `KEYSTORE_BASE64` — keystore em Base64 (`base64 -w0 minha.keystore`)
-   - `KEY_ALIAS` — alias da chave
-   - `KEY_PASS` — senha da keystore/chave
+4. **Assinatura do APK (obrigatória no workflow):** em **Settings → Secrets and variables → Actions**, adicione:
+   - `KEYSTORE_BASE64` — keystore `.jks` ou `.keystore` codificada em Base64 (`base64 -w0 minha.keystore`)
+   - `KEYSTORE_PASS` — senha da keystore
+   - `KEY_ALIAS` — alias da chave privada
+   - `KEY_PASS` — senha da chave privada (se for igual à senha da keystore, use o mesmo valor)

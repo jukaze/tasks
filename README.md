@@ -2,7 +2,7 @@
 
 Aplicativo de gerenciamento de tarefas com tema **Monokai Pro** (escuro, claro e automático), agendamento em linguagem natural e sincronia visual e funcional entre **Android nativo (Java puro)** e **Web (arquivo único `index.html`)**.
 
-**Versão atual:** `4.0.1` · **Android:** API 26–35 (Java 17 puro, sem Gradle/Kotlin/WebView) · **Web:** HTML, CSS e JavaScript puros com IndexedDB
+**Versão atual:** `4.0.2` · **Android:** API 26–35 (Java 17 puro, sem Gradle/Kotlin/WebView) · **Web:** HTML, CSS e JavaScript puros com IndexedDB
 
 ---
 
@@ -124,7 +124,7 @@ A documentação completa está em [`wiki/`](wiki/Home.md):
 O workflow [`.github/workflows/build-and-deploy.yml`](.github/workflows/build-and-deploy.yml) é executado automaticamente em:
 
 - Push para `main` ou `master`
-- Push de tags no formato `v*` (ex.: `v4.0.1`)
+- Push de tags no formato `v*` (ex.: `v4.0.2`)
 - Execução manual (**Actions → Build APK, Release & GitHub Pages → Run workflow**)
 
 O que ele faz:

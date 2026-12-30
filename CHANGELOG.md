@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.0.2 - 2026-12-30 - 12:32: 3 mudanças
+- Workflow atualizado para exigir e assinar o APK Release com a keystore em Base64 dos secrets do repositório
+- Suporte no `Makefile` para `STORE_PASS` e passagem segura de senha ao `apksigner` via variáveis de ambiente
+- Atualização sincronizada da versão para `4.0.2`
+
 ## 4.0.1 - 2026-12-30 - 10:47: 3 mudanças
 - Notificações de tarefas atrasadas passaram a ser enviadas a cada 10 minutos em Android e Web
 - Correção no reagendamento de alarmes no Android para preservar o intervalo após edições e cobrir tarefas que vencem com o app fechado (1 bug corrigido)

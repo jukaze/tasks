@@ -7140,7 +7140,7 @@ public final class Tarefas {
                 case "tags": title = "Gerenciar tags"; break;
                 case "changelog":
                     title = "Changelog";
-                    sub = "Versão 4.0.1";
+                    sub = "Versão 4.0.2";
                     break;
                 default: title = "Tarefas"; break;
             }
@@ -8372,7 +8372,7 @@ public final class Tarefas {
             addSettingsCardMargin(col, dataCard);
 
             // 5. Ajuda & Sobre
-            LinearLayout aboutCard = makeSettingsCard("SOBRE E GUIA", "App de tarefas com linguagem natural · Versão 4.0.1");
+            LinearLayout aboutCard = makeSettingsCard("SOBRE E GUIA", "App de tarefas com linguagem natural · Versão 4.0.2");
             LinearLayout guideBtn = UiHelper.makeChipButton(this, pal, "sparkles", "Abrir guia rápido",
                 pal.bgInput, pal.textPrimary, pal.borderSubtle, () -> ModalDialogs.showWelcomeDialog(this, pal, null));
             guideBtn.setGravity(Gravity.CENTER);
@@ -8414,6 +8414,10 @@ public final class Tarefas {
 
         private static final String CHANGELOG_MD =
             "# Changelog\n\n"
+            + "## 4.0.2 - 2026-12-30 - 12:32: 3 mudanças\n"
+            + "- Workflow atualizado para exigir e assinar o APK Release com a keystore em Base64 dos secrets do repositório\n"
+            + "- Suporte no `Makefile` para `STORE_PASS` e passagem segura de senha ao `apksigner` via variáveis de ambiente\n"
+            + "- Atualização sincronizada da versão para `4.0.2`\n\n"
             + "## 4.0.1 - 2026-12-30 - 10:47: 3 mudanças\n"
             + "- Notificações de tarefas atrasadas passaram a ser enviadas a cada 10 minutos em Android e Web\n"
             + "- Correção no reagendamento de alarmes no Android para preservar o intervalo após edições e cobrir tarefas que vencem com o app fechado (1 bug corrigido)\n"
@@ -8557,7 +8561,7 @@ public final class Tarefas {
                     hdrRow.addView(h1, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
                     TextView verPill = new TextView(this);
-                    String topVer = "v4.0.1";
+                    String topVer = "v4.0.2";
                     for (String l : lines) {
                         if (l.trim().startsWith("## ")) {
                             String s = l.trim().substring(3).trim();

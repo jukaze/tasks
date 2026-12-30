@@ -25,8 +25,8 @@ ADB               := $(ANDROID_HOME)/platform-tools/adb
 COMPILE_SDK       := 35
 MIN_SDK           := 26
 TARGET_SDK        := 35
-VERSION_CODE      := 15
-VERSION_NAME      := 4.0.1
+VERSION_CODE      := 16
+VERSION_NAME      := 4.0.2
 BUILD_TOOLS       := 35.0.0
 
 BUILD_TOOLS_DIR   := $(ANDROID_HOME)/build-tools/$(BUILD_TOOLS)
@@ -41,6 +41,7 @@ MAX_HEAP          := 512m
 KEYSTORE          ?= $(BUILD_DIR)/debug.keystore
 KEY_ALIAS         ?= androiddebugkey
 KEY_PASS          ?= android
+STORE_PASS        ?= $(KEY_PASS)
 ifeq ($(strip $(KEYSTORE)),)
 KEYSTORE          := $(BUILD_DIR)/debug.keystore
 endif
@@ -50,6 +51,12 @@ endif
 ifeq ($(strip $(KEY_PASS)),)
 KEY_PASS          := android
 endif
+ifeq ($(strip $(STORE_PASS)),)
+STORE_PASS        := $(KEY_PASS)
+endif
+export APKSIGNER_KEY_ALIAS  = $(KEY_ALIAS)
+export APKSIGNER_STORE_PASS = $(STORE_PASS)
+export APKSIGNER_KEY_PASS   = $(KEY_PASS)
 
 DEBUG_APK         := $(OUT_DIR)/app-debug.apk
 RELEASE_APK       := $(OUT_DIR)/app-release.apk
@@ -728,8 +735,8 @@ define run_apk_pipeline
 	fi; \
 	"$(ZIPALIGN)" -f -p 4 "$$WORK/unaligned.apk" "$$WORK/aligned.apk"; \
 	"$$JAVA_HOME/bin/java" -Xmx$(MAX_HEAP) -Djava.io.tmpdir="$(TMP_BASE)" -Duser.home="$(FAKE_HOME)" \
-		-jar "$(APKSIGNER_JAR)" sign --ks "$(KEYSTORE)" --ks-key-alias "$(KEY_ALIAS)" \
-		--ks-pass "pass:$(KEY_PASS)" --key-pass "pass:$(KEY_PASS)" --out "$(2)" "$$WORK/aligned.apk"; \
+		-jar "$(APKSIGNER_JAR)" sign --ks "$(KEYSTORE)" --ks-key-alias "$$APKSIGNER_KEY_ALIAS" \
+		--ks-pass "env:APKSIGNER_STORE_PASS" --key-pass "env:APKSIGNER_KEY_PASS" --out "$(2)" "$$WORK/aligned.apk"; \
 	"$$JAVA_HOME/bin/java" -Xmx$(MAX_HEAP) -jar "$(APKSIGNER_JAR)" verify "$(2)"; \
 	echo "==> APK ($(1)) pronto em: $(2)"
 endef
