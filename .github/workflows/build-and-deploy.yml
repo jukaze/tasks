@@ -174,3 +174,51 @@ jobs:
       - name: Publicar no GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+  sync-wiki:
+    name: Sincronizar Wiki no GitHub
+    runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch')
+    concurrency:
+      group: "wiki"
+      cancel-in-progress: false
+
+    steps:
+      - name: Clonar repositório
+        uses: actions/checkout@v4
+
+      - name: Publicar wiki/*.md na aba Wiki
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [ ! -d wiki ] || ! compgen -G "wiki/*.md" > /dev/null; then
+            echo "Nenhum arquivo wiki/*.md encontrado." >&2
+            exit 1
+          fi
+
+          WIKI_DIR="$(mktemp -d)"
+          trap 'rm -rf "$WIKI_DIR"' EXIT
+
+          WIKI_URL="https://x-access-token:${GITHUB_TOKEN}@github.com/${REPO}.wiki.git"
+          if ! git clone "$WIKI_URL" "$WIKI_DIR"; then
+            echo "Erro ao clonar ${REPO}.wiki.git. Ative a Wiki em Settings -> Features -> Wikis e crie a primeira página manualmente uma vez." >&2
+            exit 1
+          fi
+
+          find "$WIKI_DIR" -maxdepth 1 -type f -name '*.md' -delete
+          cp wiki/*.md "$WIKI_DIR/"
+
+          cd "$WIKI_DIR"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+
+          if git diff --cached --quiet; then
+            echo "Wiki já está sincronizada."
+          else
+            git commit -m "docs: sincroniza wiki a partir de ${GITHUB_SHA::7}"
+            git push
+          fi
+

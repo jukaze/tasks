@@ -40,6 +40,10 @@ Aplicativo de gerenciamento de tarefas com tema **Monokai Pro** (escuro, claro e
 ├── .github/
 │   └── workflows/
 │       └── build-and-deploy.yml
+├── wiki/
+│   ├── Home.md
+│   ├── _Sidebar.md
+│   └── *.md
 ├── AndroidManifest.xml
 ├── CHANGELOG.md
 ├── Makefile
@@ -99,7 +103,21 @@ A versão web está inteiramente contida em [`index.html`](index.html), sem depe
 
 ---
 
-## GitHub Actions (Releases e GitHub Pages)
+## Documentação (Wiki)
+
+A documentação completa está em [`wiki/`](wiki/Home.md):
+
+- [Início](wiki/Home.md)
+- [Guia de Uso](wiki/Guia-de-Uso.md)
+- [Sintaxe em Linguagem Natural](wiki/Sintaxe-em-Linguagem-Natural.md)
+- [Widgets Android](wiki/Widgets-Android.md)
+- [Backup e Portabilidade JSON](wiki/Backup-e-Portabilidade-JSON.md)
+- [Compilação e Desenvolvimento](wiki/Compilacao-e-Desenvolvimento.md)
+- [GitHub Actions e Publicação](wiki/GitHub-Actions-e-Publicacao.md)
+
+---
+
+## GitHub Actions (Releases, GitHub Pages e Wiki)
 
 O workflow [`.github/workflows/build-and-deploy.yml`](.github/workflows/build-and-deploy.yml) é executado automaticamente em:
 
@@ -109,20 +127,23 @@ O workflow [`.github/workflows/build-and-deploy.yml`](.github/workflows/build-an
 
 O que ele faz:
 
-1. **Compilar APK e publicar Release**
+1. **Compilar APK e publicar Release (`build-release`)**
    - Lê `VERSION_NAME` e `VERSION_CODE` do `Makefile`
    - Faz cache de `.build/jdk` e `.build/android-sdk`
    - Executa `make release`
    - Extrai as notas da versão correspondente do `CHANGELOG.md`
    - Publica o APK (`tarefas-vX.Y.Z.apk`) e o arquivo `SHA256SUMS.txt` nas **Releases** do repositório e nos artefatos da execução
-2. **Publicar versão Web no GitHub Pages**
+2. **Publicar versão Web no GitHub Pages (`deploy-pages`)**
    - Publica `index.html` e `CHANGELOG.md` (com `.nojekyll`) automaticamente no GitHub Pages
+3. **Sincronizar Wiki (`sync-wiki`)**
+   - A cada push em `main` (ou execução manual), publica todos os arquivos `wiki/*.md` na aba **Wiki** do repositório
 
 ### Configuração no repositório
 
 1. **GitHub Pages:** acesse **Settings → Pages → Build and deployment → Source** e selecione **GitHub Actions**.
-2. **Permissões do workflow:** em **Settings → Actions → General → Workflow permissions**, garanta que **Read and write permissions** esteja habilitado (o workflow também declara `contents: write`, `pages: write` e `id-token: write`).
-3. **Assinatura customizada (opcional):** caso queira assinar o APK de release com uma chave fixa (recomendado para permitir atualizações contínuas sem desinstalar), adicione em **Settings → Secrets and variables → Actions**:
+2. **Wiki:** ative **Settings → Features → Wikis** e crie a primeira página manualmente uma única vez para inicializar o repositório `.wiki.git`.
+3. **Permissões do workflow:** em **Settings → Actions → General → Workflow permissions**, garanta que **Read and write permissions** esteja habilitado (o workflow também declara `contents: write`, `pages: write` e `id-token: write`).
+4. **Assinatura customizada (opcional):** caso queira assinar o APK de release com uma chave fixa (recomendado para permitir atualizações contínuas sem desinstalar), adicione em **Settings → Secrets and variables → Actions**:
    - `KEYSTORE_BASE64`: conteúdo da sua keystore codificado em Base64 (`base64 -w0 minha.keystore`)
    - `KEY_ALIAS`: alias da chave
    - `KEY_PASS`: senha da keystore/chave
