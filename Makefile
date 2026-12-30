@@ -25,8 +25,8 @@ ADB               := $(ANDROID_HOME)/platform-tools/adb
 COMPILE_SDK       := 35
 MIN_SDK           := 26
 TARGET_SDK        := 35
-VERSION_CODE      := 14
-VERSION_NAME      := 4.0.0
+VERSION_CODE      := 15
+VERSION_NAME      := 4.0.1
 BUILD_TOOLS       := 35.0.0
 
 BUILD_TOOLS_DIR   := $(ANDROID_HOME)/build-tools/$(BUILD_TOOLS)

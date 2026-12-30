@@ -2,7 +2,7 @@
 
 Bem-vindo à documentação oficial do **Tarefas**, um aplicativo de gerenciamento de tarefas com tema **Monokai Pro** (claro, escuro e automático), disponível em **Android nativo (Java puro)** e **Web (arquivo único `index.html`)**.
 
-**Versão atual:** `4.0.0`
+**Versão atual:** `4.0.1`
 
 ---
 

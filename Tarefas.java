@@ -124,7 +124,7 @@ public final class Tarefas {
     public static final String CHANNEL_DUE_ID = "tarefas_due_channel";
     public static final String CHANNEL_OVERDUE_ID = "tarefas_overdue_channel";
     public static final long TRASH_RETENTION_MS = 30L * 24L * 60L * 60L * 1000L;
-    public static final long OVERDUE_REMINDER_INTERVAL_MS = 60L * 60L * 1000L;
+    public static final long OVERDUE_REMINDER_INTERVAL_MS = 10L * 60L * 1000L;
     public static final long SCHEDULED_GRACE_WINDOW_MS = 15L * 60L * 1000L;
     public static final String ACTION_NOTIFY_DUE = "app.tarefas.ACTION_NOTIFY_DUE";
     public static final String ACTION_NOTIFY_OVERDUE = "app.tarefas.ACTION_NOTIFY_OVERDUE";
@@ -2369,7 +2369,8 @@ public final class Tarefas {
         String themeMode = "auto";
         boolean notificationsEnabled = false;
         boolean welcomeSeen = false;
-        String lastOverdueNotifyHour = "";
+        long lastOverdueNotifyAt = 0L;
+        long nextOverdueAlarmAt = 0L;
         final Set<String> notifiedDueKeys = new HashSet<>();
 
         static synchronized TaskStore get(Context ctx) {
@@ -2388,7 +2389,7 @@ public final class Tarefas {
                 themeMode = prefs.getString("theme_mode", "auto");
                 notificationsEnabled = prefs.getBoolean("notifications_enabled", false);
                 welcomeSeen = prefs.getBoolean("welcome_seen", false);
-                lastOverdueNotifyHour = prefs.getString("last_overdue_hour", "");
+                lastOverdueNotifyAt = prefs.getLong("last_overdue_at", 0L);
                 notifiedDueKeys.clear();
                 Set<String> savedKeys = prefs.getStringSet("notified_due_keys", null);
                 if (savedKeys != null) notifiedDueKeys.addAll(savedKeys);
@@ -2517,7 +2518,7 @@ public final class Tarefas {
                     .putString("theme_mode", themeMode)
                     .putBoolean("notifications_enabled", notificationsEnabled)
                     .putBoolean("welcome_seen", welcomeSeen)
-                    .putString("last_overdue_hour", lastOverdueNotifyHour)
+                    .putLong("last_overdue_at", lastOverdueNotifyAt)
                     .putStringSet("notified_due_keys", new HashSet<>(notifiedDueKeys))
                     .apply();
                 try {
@@ -3130,7 +3131,7 @@ public final class Tarefas {
                 "Tarefas Atrasadas",
                 NotificationManager.IMPORTANCE_DEFAULT
             );
-            overdueCh.setDescription("Resumo periódico de tarefas atrasadas");
+            overdueCh.setDescription("Resumo de tarefas atrasadas a cada 10 minutos");
             nm.createNotificationChannel(overdueCh);
         }
 
@@ -3177,12 +3178,14 @@ public final class Tarefas {
             long horizonMs = nowMs + 30L * 24L * 60L * 60L * 1000L;
             List<TaskItem> upcoming = new ArrayList<>();
             boolean hasAnyOverdue = false;
+            long earliestDueTriggerMs = Long.MAX_VALUE;
             Calendar nowCal = Calendar.getInstance();
 
             synchronized (DATA_LOCK) {
                 for (TaskItem t : store.tasks) {
                     if (t.completed || t.deletedAt != null || t.isDraft) continue;
-                    if (DateUtils.isTaskOverdue(t, nowCal)) hasAnyOverdue = true;
+                    boolean overdueNow = DateUtils.isTaskOverdue(t, nowCal);
+                    if (overdueNow) hasAnyOverdue = true;
                     if (t.dueDate != null && t.dueTime != null && t.dueTime.matches("\\d{2}:\\d{2}")) {
                         Calendar c = DateUtils.parseDateCal(t.dueDate);
                         if (c != null) {
@@ -3193,6 +3196,9 @@ public final class Tarefas {
                             long trigger = c.getTimeInMillis();
                             if (trigger >= nowMs - 60_000L && trigger <= horizonMs) {
                                 upcoming.add(t);
+                                if (!overdueNow && trigger + OVERDUE_REMINDER_INTERVAL_MS > nowMs) {
+                                    earliestDueTriggerMs = Math.min(earliestDueTriggerMs, trigger);
+                                }
                             }
                         }
                     }
@@ -3220,8 +3226,24 @@ public final class Tarefas {
             }
 
             if (hasAnyOverdue) {
+                long targetOverdueMs;
+                if (store.lastOverdueNotifyAt > 0L && (nowMs - store.lastOverdueNotifyAt) < OVERDUE_REMINDER_INTERVAL_MS) {
+                    targetOverdueMs = Math.max(nowMs + 1500L, store.lastOverdueNotifyAt + OVERDUE_REMINDER_INTERVAL_MS);
+                } else if (store.nextOverdueAlarmAt > nowMs + 1500L && store.nextOverdueAlarmAt <= nowMs + OVERDUE_REMINDER_INTERVAL_MS) {
+                    targetOverdueMs = store.nextOverdueAlarmAt;
+                } else {
+                    targetOverdueMs = nowMs + OVERDUE_REMINDER_INTERVAL_MS;
+                }
+                store.nextOverdueAlarmAt = targetOverdueMs;
                 PendingIntent piOver = overduePendingIntent(ctx, PendingIntent.FLAG_UPDATE_CURRENT);
-                scheduleWakeup(am, nowMs + OVERDUE_REMINDER_INTERVAL_MS, piOver);
+                scheduleWakeup(am, targetOverdueMs, piOver);
+            } else if (earliestDueTriggerMs < Long.MAX_VALUE) {
+                long targetOverdueMs = Math.max(nowMs + 1500L, earliestDueTriggerMs + OVERDUE_REMINDER_INTERVAL_MS);
+                store.nextOverdueAlarmAt = targetOverdueMs;
+                PendingIntent piOver = overduePendingIntent(ctx, PendingIntent.FLAG_UPDATE_CURRENT);
+                scheduleWakeup(am, targetOverdueMs, piOver);
+            } else {
+                store.nextOverdueAlarmAt = 0L;
             }
         }
 
@@ -3289,38 +3311,48 @@ public final class Tarefas {
                 NotificationScheduler.rescheduleAll(context);
             } else if (ACTION_NOTIFY_OVERDUE.equals(action)) {
                 List<TaskItem> overdue = store.getOverdueTasks();
-                if (overdue.isEmpty()) return;
+                if (!overdue.isEmpty()) {
+                    long nowMs = System.currentTimeMillis();
+                    if (store.lastOverdueNotifyAt <= 0L || (nowMs - store.lastOverdueNotifyAt) >= (OVERDUE_REMINDER_INTERVAL_MS - 60_000L)) {
+                        store.lastOverdueNotifyAt = nowMs;
+                        store.nextOverdueAlarmAt = 0L;
+                        store.savePrefs(context);
 
-                Calendar now = Calendar.getInstance();
-                String hourKey = DateUtils.toDateStr(now) + "_" + now.get(Calendar.HOUR_OF_DAY);
-                if (hourKey.equals(store.lastOverdueNotifyHour)) return;
-                store.lastOverdueNotifyHour = hourKey;
-                store.savePrefs(context);
+                        Calendar now = Calendar.getInstance();
+                        int totalOcc = 0;
+                        for (TaskItem t : overdue) totalOcc += DateUtils.getTaskOverdueCount(t, now);
 
-                int totalOcc = 0;
-                for (TaskItem t : overdue) totalOcc += DateUtils.getTaskOverdueCount(t, now);
+                        Intent openIntent = new Intent(context, MainActivity.class);
+                        openIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                        PendingIntent pi = PendingIntent.getActivity(context, 900102, openIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
-                Intent openIntent = new Intent(context, MainActivity.class);
-                openIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-                PendingIntent pi = PendingIntent.getActivity(context, 900102, openIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                        String title = overdue.size() == 1
+                            ? "1 tarefa atrasada"
+                            : overdue.size() + " tarefas atrasadas";
+                        String body;
+                        if (overdue.size() == 1) {
+                            body = totalOcc > 1
+                                ? overdue.get(0).title + " (" + totalOcc + "x)"
+                                : overdue.get(0).title;
+                        } else {
+                            body = overdue.get(0).title + " e mais " + (overdue.size() - 1)
+                                + (totalOcc > overdue.size() ? " (" + totalOcc + " ocorrências)" : "");
+                        }
 
-                String title = overdue.size() == 1
-                    ? "1 tarefa atrasada"
-                    : overdue.size() + " tarefas atrasadas";
-                String body = totalOcc > overdue.size()
-                    ? overdue.get(0).title + " (+ " + (totalOcc - 1) + " ocorrências)"
-                    : overdue.get(0).title;
-
-                Notification.Builder nb = Build.VERSION.SDK_INT >= 26
-                    ? new Notification.Builder(context, CHANNEL_OVERDUE_ID)
-                    : new Notification.Builder(context);
-                nb.setSmallIcon(R.drawable.ic_notification)
-                    .setContentTitle(title)
-                    .setContentText(body)
-                    .setAutoCancel(true)
-                    .setColor(0xFFFF6188)
-                    .setContentIntent(pi);
-                nm.notify(900102, nb.build());
+                        Notification.Builder nb = Build.VERSION.SDK_INT >= 26
+                            ? new Notification.Builder(context, CHANNEL_OVERDUE_ID)
+                            : new Notification.Builder(context);
+                        nb.setSmallIcon(R.drawable.ic_notification)
+                            .setContentTitle(title)
+                            .setContentText(body)
+                            .setWhen(nowMs)
+                            .setShowWhen(true)
+                            .setAutoCancel(true)
+                            .setColor(0xFFFF6188)
+                            .setContentIntent(pi);
+                        nm.notify(900102, nb.build());
+                    }
+                }
                 NotificationScheduler.rescheduleAll(context);
             }
         }
@@ -7108,7 +7140,7 @@ public final class Tarefas {
                 case "tags": title = "Gerenciar tags"; break;
                 case "changelog":
                     title = "Changelog";
-                    sub = "Versão 4.0.0";
+                    sub = "Versão 4.0.1";
                     break;
                 default: title = "Tarefas"; break;
             }
@@ -8265,7 +8297,7 @@ public final class Tarefas {
             addSettingsCardMargin(col, themeCard);
 
             // 2. Notificações
-            LinearLayout notifCard = makeSettingsCard("NOTIFICAÇÕES", "Alertas pontuais no horário agendado e resumo de atrasos.");
+            LinearLayout notifCard = makeSettingsCard("NOTIFICAÇÕES", "Alertas pontuais no horário agendado e resumo de atrasos a cada 10 minutos.");
             LinearLayout nRow = new LinearLayout(this);
             nRow.setOrientation(LinearLayout.HORIZONTAL);
             nRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -8340,7 +8372,7 @@ public final class Tarefas {
             addSettingsCardMargin(col, dataCard);
 
             // 5. Ajuda & Sobre
-            LinearLayout aboutCard = makeSettingsCard("SOBRE E GUIA", "App de tarefas com linguagem natural · Versão 4.0.0");
+            LinearLayout aboutCard = makeSettingsCard("SOBRE E GUIA", "App de tarefas com linguagem natural · Versão 4.0.1");
             LinearLayout guideBtn = UiHelper.makeChipButton(this, pal, "sparkles", "Abrir guia rápido",
                 pal.bgInput, pal.textPrimary, pal.borderSubtle, () -> ModalDialogs.showWelcomeDialog(this, pal, null));
             guideBtn.setGravity(Gravity.CENTER);
@@ -8382,6 +8414,10 @@ public final class Tarefas {
 
         private static final String CHANGELOG_MD =
             "# Changelog\n\n"
+            + "## 4.0.1 - 2026-12-30 - 10:47: 3 mudanças\n"
+            + "- Notificações de tarefas atrasadas passaram a ser enviadas a cada 10 minutos em Android e Web\n"
+            + "- Correção no reagendamento de alarmes no Android para preservar o intervalo após edições e cobrir tarefas que vencem com o app fechado (1 bug corrigido)\n"
+            + "- Atualização sincronizada da versão para `4.0.1`\n\n"
             + "## 4.0.0 - 2026-12-30 - 05:25: 3 mudanças\n"
             + "- Suporte a feriados nacionais do Brasil e exceções em agendamentos e linguagem natural\n"
             + "  - Reconhecimento de datas festivas (ex.: `no reveillon`, `no natal`, `na páscoa`, `no carnaval`, `em tiradentes`)\n"
@@ -8521,7 +8557,7 @@ public final class Tarefas {
                     hdrRow.addView(h1, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
                     TextView verPill = new TextView(this);
-                    String topVer = "v4.0.0";
+                    String topVer = "v4.0.1";
                     for (String l : lines) {
                         if (l.trim().startsWith("## ")) {
                             String s = l.trim().substring(3).trim();

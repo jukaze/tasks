@@ -7,7 +7,7 @@ O repositório usa o workflow `.github/workflows/build-and-deploy.yml` para auto
 ## Gatilhos
 
 - Push nas branches `main` ou `master`
-- Push de tags no formato `v*` (ex.: `v4.0.0`)
+- Push de tags no formato `v*` (ex.: `v4.0.1`)
 - Execução manual em **Actions → Build APK, Release & GitHub Pages → Run workflow**
 
 ---

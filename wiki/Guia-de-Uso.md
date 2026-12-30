@@ -64,4 +64,5 @@ As células dos dias foram ampliadas (`58px/dp`) para exibir mais informações 
   - **Automático** (segue o sistema)
   - **Claro**
   - **Escuro**
+- Em **Configurações → Notificações**, ative **Lembretes ativos** para receber alertas no horário agendado e resumos de tarefas atrasadas a cada **10 minutos**.
 - Em **Configurações → Ver changelog**, todo o histórico do `CHANGELOG.md` é exibido dentro do app com formatação Markdown preservada.

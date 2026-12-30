@@ -16,7 +16,7 @@ Seus dados pertencem a você e ficam armazenados localmente tanto no Android qua
 
 - **IndexedDB** do navegador:
   - `tarefas_data` — tarefas, tags e `overdueRecurring`.
-  - `tarefas_prefs` — `themeMode`, `notificationsEnabled`, `welcomeSeen`, `lastOverdueNotifyHour` e `notifiedDueKeys`.
+  - `tarefas_prefs` — `themeMode`, `notificationsEnabled`, `welcomeSeen`, `lastOverdueNotifyAt` e `notifiedDueKeys`.
 
 ---
 
