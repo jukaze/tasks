@@ -41,6 +41,15 @@ MAX_HEAP          := 512m
 KEYSTORE          ?= $(BUILD_DIR)/debug.keystore
 KEY_ALIAS         ?= androiddebugkey
 KEY_PASS          ?= android
+ifeq ($(strip $(KEYSTORE)),)
+KEYSTORE          := $(BUILD_DIR)/debug.keystore
+endif
+ifeq ($(strip $(KEY_ALIAS)),)
+KEY_ALIAS         := androiddebugkey
+endif
+ifeq ($(strip $(KEY_PASS)),)
+KEY_PASS          := android
+endif
 
 DEBUG_APK         := $(OUT_DIR)/app-debug.apk
 RELEASE_APK       := $(OUT_DIR)/app-release.apk

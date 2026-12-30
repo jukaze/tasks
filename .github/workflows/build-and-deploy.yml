@@ -79,11 +79,11 @@ jobs:
 
       - name: Compilar APK Release
         env:
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASS: ${{ secrets.KEY_PASS }}
+          CUSTOM_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          CUSTOM_KEY_PASS: ${{ secrets.KEY_PASS }}
         run: |
           if [ "${{ steps.signing.outputs.use_custom }}" = "true" ]; then
-            make release ANDROID_HOME="$(pwd)/.build/android-sdk" KEYSTORE="$(pwd)/.build/release.keystore" KEY_ALIAS="$KEY_ALIAS" KEY_PASS="$KEY_PASS"
+            make release ANDROID_HOME="$(pwd)/.build/android-sdk" KEYSTORE="$(pwd)/.build/release.keystore" KEY_ALIAS="$CUSTOM_KEY_ALIAS" KEY_PASS="$CUSTOM_KEY_PASS"
           else
             make release ANDROID_HOME="$(pwd)/.build/android-sdk"
           fi
