@@ -1,0 +1,77 @@
+# Changelog
+
+## 3.1.0 - 2026-12-29 - 08:11: 2 mudanças
+- Aumento do tamanho dos dias no calendário para exibir mais indicadores de tarefas
+  - Células ampliadas para 58px/dp com espaçamento balanceado
+  - Indicadores individuais por prioridade (alta, média e baixa) para até 4 tarefas
+  - Indicadores agrupados com contagem numérica por tipo de prioridade quando houver mais tarefas do que o limite visual
+- Atualização sincronizada da versão para `3.1.0`
+
+## 3.0.0 - 2026-12-29 - 07:56: 2 mudanças
+- Widgets nativos para a tela inicial do Android
+  - Widget **Tarefas · Hoje** com progresso diário, contagem e criação rápida
+  - Widget **Tarefas · Agendadas** com próximas tarefas, datas e atrasos
+  - Conclusão direta pelo widget e abertura instantânea da tarefa no app
+- Atualização sincronizada da versão para `3.0.0`
+
+## 2.1.1 - 2026-12-28 - 09:03: 2 mudanças
+- Atualização do formato dos títulos no `CHANGELOG.md` para `VERSÃO - ANO-MES-DIA - HORA: N mudanças`
+- Atualização sincronizada da versão para `2.1.1`
+
+## 2.1.0 - 2026-12-28 - 08:51: 3 mudanças
+- Criação do `CHANGELOG.md` com o histórico completo do app
+- Acesso ao changelog dentro do app com formatação Markdown preservada
+  - Nova página **Changelog** acessível em Configurações
+  - Suporte a títulos, listas, sub-itens, negrito e código em Web e Android
+- Atualização sincronizada da versão para `2.1.0`
+
+## 2.0.0 - 2026-12-28 - 08:06: 2 mudanças
+- Nova página **Gerenciar tags** acessível por Configurações
+  - Criação, renomeação com validação e exclusão de tags
+  - Exibição da contagem de tarefas associadas por tag
+- Atualização sincronizada da versão para `2.0.0`
+
+## 1.3.0 - 2026-12-28 - 08:02: 2 mudanças
+- Barra lateral mantida sempre visível em telas maiores (`>= 720px/dp`)
+  - Telas de busca e detalhes exibidas dentro do painel principal
+  - Troca de visão pela barra lateral salva e fecha telas sobrepostas
+- Atualização sincronizada da versão para `1.3.0`
+
+## 1.2.1 - 2026-12-28 - 07:29: 2 mudanças
+- Logo do app adicionada como favicon SVG no `index.html`
+- Atualização sincronizada da versão para `1.2.1`
+
+## 1.2.0 - 2026-12-28 - 07:19: 3 mudanças
+- Abertura do menu da tarefa ao clicar com botão direito ou tocar e segurar
+- Largura reduzida e centralizada (`680px/dp`) nas telas de busca e detalhes
+- Atualização sincronizada da versão para `1.2.0`
+
+## 1.1.2 - 2026-12-28 - 07:10: 2 mudanças
+- Reorganização da barra lateral em telas maiores
+  - Ocultação dos subtítulos de seção (`VISÕES` e `ARQUIVO`)
+  - Centralização vertical dos botões de visões
+  - Reposicionamento de Arquivadas, Lixeira e Progresso de hoje
+- Sincronização garantida entre Web e Android (`v1.1.2`)
+
+## 1.1.1 - 2026-12-28 - 06:55: 2 mudanças
+- Largura reduzida e centralizada (`680px/dp`) no conteúdo e compositor em telas maiores
+- Correção do cursor sobrepondo letras com sintaxe natural no `index.html`
+
+## 1.1.0 - 2026-12-28 - 06:40: 1 mudança
+- Criação da réplica web em arquivo único `index.html` com armazenamento no IndexedDB
+
+## 1.0.1 - 2026-12-28 - 06:15: 3 mudanças
+- Confirmação ao concluir tarefa com passos pendentes
+  - Opção para cancelar ou concluir tarefa e passos juntos
+- Texto centralizado no seletor de aparência em Configurações
+- Maior espaçamento entre botões no campo de entrada de tarefas
+
+## 1.0.0 - 2026-12-28 - 05:42: 6 mudanças
+- Lançamento do app Android em Java puro com tema Monokai Pro (claro, escuro e automático)
+- Entrada de tarefas com linguagem natural
+  - Reconhecimento de datas, horários, recorrência, prioridades (`:1`, `:2`, `:3`) e `#tags`
+  - Detecção de conflitos de horário e rascunhos
+- Visões Hoje, Agendadas, Calendário, Rascunhos, Recorrentes, Arquivadas e Lixeira (30 dias)
+- Cartões com deslize horizontal, etapas expansíveis e tela de edição
+- Busca global por texto, tags, prioridade e status
+- Exportação/importação JSON (v3), notificações locais e layout para tablets
