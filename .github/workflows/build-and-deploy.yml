@@ -1,0 +1,176 @@
+name: Build APK, Release & GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  build-release:
+    name: Compilar APK e publicar Release
+    runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request'
+
+    steps:
+      - name: Clonar repositório
+        uses: actions/checkout@v4
+
+      - name: Ler versão do Makefile
+        id: meta
+        run: |
+          VERSION_NAME="$(awk -F':=' '/^VERSION_NAME[[:space:]]*:=/{gsub(/[[:space:]]/,"",$2); print $2}' Makefile)"
+          VERSION_CODE="$(awk -F':=' '/^VERSION_CODE[[:space:]]*:=/{gsub(/[[:space:]]/,"",$2); print $2}' Makefile)"
+          if [ -z "$VERSION_NAME" ]; then
+            echo "Não foi possível ler VERSION_NAME do Makefile." >&2
+            exit 1
+          fi
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            TAG_NAME="$GITHUB_REF_NAME"
+          else
+            TAG_NAME="v${VERSION_NAME}"
+          fi
+          APK_NAME="tarefas-${TAG_NAME}.apk"
+          {
+            echo "version=${VERSION_NAME}"
+            echo "version_code=${VERSION_CODE}"
+            echo "tag=${TAG_NAME}"
+            echo "apk_name=${APK_NAME}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Restaurar cache de JDK e Android SDK
+        uses: actions/cache@v4
+        with:
+          path: |
+            .build/jdk
+            .build/android-sdk
+          key: android-tools-${{ runner.os }}-jdk17-sdk35-bt35.0.0
+          restore-keys: |
+            android-tools-${{ runner.os }}-jdk17-sdk35-
+
+      - name: Garantir utilitários necessários
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y curl unzip zip ca-certificates
+
+      - name: Configurar keystore de assinatura (opcional via secrets)
+        id: signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.KEY_PASS }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASS" ]; then
+            mkdir -p .build
+            printf '%s' "$KEYSTORE_BASE64" | base64 -d > .build/release.keystore
+            echo "keystore=.build/release.keystore" >> "$GITHUB_OUTPUT"
+            echo "use_custom=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "use_custom=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Compilar APK Release
+        env:
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.KEY_PASS }}
+        run: |
+          if [ "${{ steps.signing.outputs.use_custom }}" = "true" ]; then
+            make release ANDROID_HOME="$(pwd)/.build/android-sdk" KEYSTORE="$(pwd)/.build/release.keystore" KEY_ALIAS="$KEY_ALIAS" KEY_PASS="$KEY_PASS"
+          else
+            make release ANDROID_HOME="$(pwd)/.build/android-sdk"
+          fi
+          cp .build/out/app-release.apk ".build/out/${{ steps.meta.outputs.apk_name }}"
+          (cd .build/out && sha256sum "${{ steps.meta.outputs.apk_name }}" > SHA256SUMS.txt)
+
+      - name: Remover keystore temporária
+        if: always()
+        run: rm -f .build/release.keystore
+
+      - name: Extrair notas da versão do CHANGELOG.md
+        id: notes
+        run: |
+          VERSION="${{ steps.meta.outputs.version }}"
+          NOTES_FILE=".build/out/RELEASE_NOTES.md"
+          if [ -f CHANGELOG.md ]; then
+            awk -v ver="$VERSION" '
+              BEGIN { found=0 }
+              /^## / {
+                if (found) exit
+                if (index($0, "## " ver " ") == 1) { found=1; print; next }
+              }
+              found { print }
+            ' CHANGELOG.md > "$NOTES_FILE"
+          fi
+          if [ ! -s "$NOTES_FILE" ]; then
+            {
+              echo "## ${{ steps.meta.outputs.tag }}"
+              echo ""
+              echo "Compilação automática gerada pelo GitHub Actions."
+              echo ""
+              echo "- **APK:** \`${{ steps.meta.outputs.apk_name }}\`"
+              echo "- **Version Code:** \`${{ steps.meta.outputs.version_code }}\`"
+            } > "$NOTES_FILE"
+          fi
+
+      - name: Salvar APK como artefato da execução
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.meta.outputs.apk_name }}
+          path: |
+            .build/out/${{ steps.meta.outputs.apk_name }}
+            .build/out/SHA256SUMS.txt
+
+      - name: Publicar Release no GitHub
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: "Tarefas ${{ steps.meta.outputs.tag }}"
+          body_path: .build/out/RELEASE_NOTES.md
+          make_latest: true
+          files: |
+            .build/out/${{ steps.meta.outputs.apk_name }}
+            .build/out/SHA256SUMS.txt
+
+  deploy-pages:
+    name: Publicar versão Web no GitHub Pages
+    runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master' || github.event_name == 'workflow_dispatch')
+    concurrency:
+      group: "pages"
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Clonar repositório
+        uses: actions/checkout@v4
+
+      - name: Preparar arquivos estáticos
+        run: |
+          mkdir -p _site
+          cp index.html _site/index.html
+          if [ -f CHANGELOG.md ]; then
+            cp CHANGELOG.md _site/CHANGELOG.md
+          fi
+          touch _site/.nojekyll
+
+      - name: Configurar GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Enviar artefato para o GitHub Pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Publicar no GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
