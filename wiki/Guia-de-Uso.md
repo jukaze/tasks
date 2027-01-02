@@ -60,9 +60,9 @@ As células dos dias foram ampliadas (`58px/dp`) para exibir mais informações 
 
 ## Aparência e Changelog
 
-- Em **Configurações**, escolha o tema Monokai Pro:
-  - **Automático** (segue o sistema)
-  - **Claro**
-  - **Escuro**
+- Em **Configurações → Aparência**, escolha o tema (**Monokai Pro**, **Nord Theme**, **Tokyo Night**, **Modus**, **Everforest**, **Gruvbox**, **Srcery**, **Gotham** ou **Sakura**) e o modo:
+  - **Automático** (segue o sistema — disponível em temas claro + escuro)
+  - **Claro** (desativado em temas apenas escuros: Nord Theme, Srcery e Gotham)
+  - **Escuro** (desativado no tema apenas claro: Sakura)
 - Em **Configurações → Notificações**, ative **Lembretes ativos** para receber alertas no horário agendado e resumos de tarefas atrasadas a cada **10 minutos**.
 - Em **Configurações → Ver changelog**, todo o histórico do `CHANGELOG.md` é exibido dentro do app com formatação Markdown preservada.

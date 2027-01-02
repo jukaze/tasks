@@ -1,8 +1,8 @@
 # Wiki do Tarefas
 
-Bem-vindo à documentação oficial do **Tarefas**, um aplicativo de gerenciamento de tarefas com tema **Monokai Pro** (claro, escuro e automático), disponível em **Android nativo (Java puro)** e **Web (arquivo único `index.html`)**.
+Bem-vindo à documentação oficial do **Tarefas**, um aplicativo de gerenciamento de tarefas com **9 temas** (**Monokai Pro** como padrão), disponível em **Android nativo (Java puro)** e **Web (arquivo único `index.html`)**.
 
-**Versão atual:** `4.1.0`
+**Versão atual:** `4.3.0`
 
 ---
 
@@ -24,6 +24,6 @@ Bem-vindo à documentação oficial do **Tarefas**, um aplicativo de gerenciamen
 | **Plataformas** | Android (API 26–35) e Web (HTML/CSS/JS puros) |
 | **Arquitetura Android** | Java 17 puro (`android.*`), sem Gradle, Kotlin ou WebView |
 | **Arquitetura Web** | Arquivo único `index.html` com persistência em IndexedDB |
-| **Tema** | Monokai Pro (`Automático`, `Claro` e `Escuro`) |
+| **Temas** | 9 paletas (Monokai Pro, Nord Theme, Tokyo Night, Modus, Everforest, Gruvbox, Srcery, Gotham e Sakura) |
 | **Sincronia** | UI, UX e funcionalidades idênticas entre Android e Web |
 | **Portabilidade** | Exportação/importação JSON v3 e Auto Backup nativo no Android |

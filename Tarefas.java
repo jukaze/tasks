@@ -159,7 +159,65 @@ public final class Tarefas {
         }
     }
 
+    static final class ThemeMeta {
+        final String id;
+        final String label;
+        final boolean supportsLight;
+        final boolean supportsDark;
+        final int[] swatches;
+
+        ThemeMeta(String id, String label, boolean supportsLight, boolean supportsDark, int s1, int s2, int s3) {
+            this.id = id;
+            this.label = label;
+            this.supportsLight = supportsLight;
+            this.supportsDark = supportsDark;
+            this.swatches = new int[] { s1, s2, s3 };
+        }
+    }
+
     static final class ThemePalette {
+        static final ThemeMeta[] THEMES = {
+            new ThemeMeta("monokai_pro", "Monokai Pro", true, true, 0xFF2D2A2E, 0xFFFFD866, 0xFFFF6188),
+            new ThemeMeta("nord", "Nord Theme", false, true, 0xFF2E3440, 0xFF88C0D0, 0xFFA3BE8C),
+            new ThemeMeta("tokyo_night", "Tokyo Night", true, true, 0xFF1A1B26, 0xFF7AA2F7, 0xFFBB9AF7),
+            new ThemeMeta("modus", "Modus", true, true, 0xFF000000, 0xFF2FAFFF, 0xFFFFFFFF),
+            new ThemeMeta("everforest", "Everforest", true, true, 0xFF2D353B, 0xFFA7C080, 0xFFE69875),
+            new ThemeMeta("gruvbox", "Gruvbox", true, true, 0xFF282828, 0xFFFABD2F, 0xFFFB4934),
+            new ThemeMeta("srcery", "Srcery", false, true, 0xFF1C1B19, 0xFFFBB829, 0xFF0AAEB3),
+            new ThemeMeta("gotham", "Gotham", false, true, 0xFF0C1014, 0xFF2AA889, 0xFF33859E),
+            new ThemeMeta("sakura", "Sakura", true, false, 0xFFFEEDF3, 0xFFDF2D52, 0xFF2E916D)
+        };
+
+        static String normalizeThemeId(String id) {
+            if (id != null) {
+                for (ThemeMeta m : THEMES) {
+                    if (m.id.equals(id)) return m.id;
+                }
+            }
+            return "monokai_pro";
+        }
+
+        static ThemeMeta getMeta(String id) {
+            String norm = normalizeThemeId(id);
+            for (ThemeMeta m : THEMES) {
+                if (m.id.equals(norm)) return m;
+            }
+            return THEMES[0];
+        }
+
+        static String resolveEffectiveMode(String mode, String themeId) {
+            ThemeMeta m = getMeta(themeId);
+            if (!m.supportsDark) return "light";
+            if (!m.supportsLight) return "dark";
+            if ("light".equals(mode) || "dark".equals(mode)) return mode;
+            return "auto";
+        }
+
+        private static int withAlpha(int color, int alpha) {
+            return (color & 0x00FFFFFF) | ((alpha & 0xFF) << 24);
+        }
+
+        final String id;
         final boolean isLight;
         final int bgChrome;
         final int bgSidebar;
@@ -202,98 +260,246 @@ public final class Tarefas {
         final int bgOverdue;
         final int borderOverdue;
 
-        private ThemePalette(boolean light) {
-            this.isLight = light;
-            if (light) {
-                bgChrome = 0xFFEEEBE5;
-                bgSidebar = 0xFFF3F0EA;
-                bgCanvas = 0xFFFAF8F4;
-                bgSurface = 0xFFFFFFFF;
-                bgSurfaceHover = 0xFFF5F2EC;
-                bgSurfaceActive = 0xFFEAE5DC;
-                bgInput = 0xFFEDEAE3;
-                bgModal = 0xFFFFFFFF;
-                bgToast = 0xFF221F22;
-                bgOverlay = 0x7A161417;
-                borderSubtle = 0x14221F22;
-                borderDefault = 0x24221F22;
-                borderFocus = 0x8C9A6F00;
-                textPrimary = 0xFF221F22;
-                textSecondary = 0xFF4C494D;
-                textMuted = 0xFF69656A;
-                textDim = 0xFF868288;
-                textInverse = 0xFFFCFCFA;
-                accentBtnBg = 0xFF2D2A2E;
-                accentBtnFg = 0xFFFFD866;
-                monoRed = 0xFFCF2F59;
-                monoRedSoft = 0x1ECF2F59;
-                monoRedBorder = 0x5ECf2F59;
-                monoOrange = 0xFFC4581F;
-                monoOrangeSoft = 0x1FC4581F;
-                monoOrangeBorder = 0x61C4581F;
-                monoYellow = 0xFF9A6F00;
-                monoYellowSoft = 0x219A6F00;
-                monoYellowBorder = 0x5C9A6F00;
-                monoGreen = 0xFF3F7D19;
-                monoGreenSoft = 0x1F3F7D19;
-                monoGreenBorder = 0x5C3F7D19;
-                monoCyan = 0xFF0B7A8C;
-                monoCyanSoft = 0x1F0B7A8C;
-                monoCyanBorder = 0x5E0B7A8C;
-                monoPurple = 0xFF624AC2;
-                monoPurpleSoft = 0x1F624AC2;
-                monoPurpleBorder = 0x5E624AC2;
-                bgOverdue = 0x12CF2F59;
-                borderOverdue = 0x57CF2F59;
-            } else {
-                bgChrome = 0xFF1E1C1F;
-                bgSidebar = 0xFF221F22;
-                bgCanvas = 0xFF2D2A2E;
-                bgSurface = 0xFF343136;
-                bgSurfaceHover = 0xFF3B383D;
-                bgSurfaceActive = 0xFF423F45;
-                bgInput = 0xFF272428;
-                bgModal = 0xFF2A272B;
-                bgToast = 0xFF1D1B1E;
-                bgOverlay = 0xAD121013;
-                borderSubtle = 0x14FCFCFA;
-                borderDefault = 0x21FCFCFA;
-                borderFocus = 0x80FFD866;
-                textPrimary = 0xFFFCFCFA;
-                textSecondary = 0xFFC9C7C6;
-                textMuted = 0xFF9A9899;
-                textDim = 0xFF727072;
-                textInverse = 0xFF1E1C1F;
-                accentBtnBg = 0xFFFFD866;
-                accentBtnFg = 0xFF1E1C1F;
-                monoRed = 0xFFFF6188;
-                monoRedSoft = 0x24FF6188;
-                monoRedBorder = 0x59FF6188;
-                monoOrange = 0xFFFC9867;
-                monoOrangeSoft = 0x24FC9867;
-                monoOrangeBorder = 0x59FC9867;
-                monoYellow = 0xFFFFD866;
-                monoYellowSoft = 0x24FFD866;
-                monoYellowBorder = 0x59FFD866;
-                monoGreen = 0xFFA9DC76;
-                monoGreenSoft = 0x24A9DC76;
-                monoGreenBorder = 0x59A9DC76;
-                monoCyan = 0xFF78DCE8;
-                monoCyanSoft = 0x2478DCE8;
-                monoCyanBorder = 0x5978DCE8;
-                monoPurple = 0xFFAB9DF2;
-                monoPurpleSoft = 0x24AB9DF2;
-                monoPurpleBorder = 0x59AB9DF2;
-                bgOverdue = 0x14FF6188;
-                borderOverdue = 0x5CFF6188;
+        private ThemePalette(
+            String id, boolean isLight,
+            int bgChrome, int bgSidebar, int bgCanvas, int bgSurface, int bgSurfaceHover, int bgSurfaceActive,
+            int bgInput, int bgModal, int bgToast, int bgOverlay,
+            int borderSubtle, int borderDefault, int borderFocus,
+            int textPrimary, int textSecondary, int textMuted, int textDim, int textInverse,
+            int accentBtnBg, int accentBtnFg,
+            int monoRed, int monoOrange, int monoYellow, int monoGreen, int monoCyan, int monoPurple,
+            int softAlpha, int borderAlpha, int overdueBgAlpha, int overdueBorderAlpha
+        ) {
+            this.id = id;
+            this.isLight = isLight;
+            this.bgChrome = bgChrome;
+            this.bgSidebar = bgSidebar;
+            this.bgCanvas = bgCanvas;
+            this.bgSurface = bgSurface;
+            this.bgSurfaceHover = bgSurfaceHover;
+            this.bgSurfaceActive = bgSurfaceActive;
+            this.bgInput = bgInput;
+            this.bgModal = bgModal;
+            this.bgToast = bgToast;
+            this.bgOverlay = bgOverlay;
+            this.borderSubtle = borderSubtle;
+            this.borderDefault = borderDefault;
+            this.borderFocus = borderFocus;
+            this.textPrimary = textPrimary;
+            this.textSecondary = textSecondary;
+            this.textMuted = textMuted;
+            this.textDim = textDim;
+            this.textInverse = textInverse;
+            this.accentBtnBg = accentBtnBg;
+            this.accentBtnFg = accentBtnFg;
+            this.monoRed = monoRed;
+            this.monoRedSoft = withAlpha(monoRed, softAlpha);
+            this.monoRedBorder = withAlpha(monoRed, borderAlpha);
+            this.monoOrange = monoOrange;
+            this.monoOrangeSoft = withAlpha(monoOrange, softAlpha);
+            this.monoOrangeBorder = withAlpha(monoOrange, borderAlpha);
+            this.monoYellow = monoYellow;
+            this.monoYellowSoft = withAlpha(monoYellow, softAlpha);
+            this.monoYellowBorder = withAlpha(monoYellow, borderAlpha);
+            this.monoGreen = monoGreen;
+            this.monoGreenSoft = withAlpha(monoGreen, softAlpha);
+            this.monoGreenBorder = withAlpha(monoGreen, borderAlpha);
+            this.monoCyan = monoCyan;
+            this.monoCyanSoft = withAlpha(monoCyan, softAlpha);
+            this.monoCyanBorder = withAlpha(monoCyan, borderAlpha);
+            this.monoPurple = monoPurple;
+            this.monoPurpleSoft = withAlpha(monoPurple, softAlpha);
+            this.monoPurpleBorder = withAlpha(monoPurple, borderAlpha);
+            this.bgOverdue = withAlpha(monoRed, overdueBgAlpha);
+            this.borderOverdue = withAlpha(monoRed, overdueBorderAlpha);
+        }
+
+        private static ThemePalette build(String id, boolean light) {
+            if ("nord".equals(id)) {
+                return new ThemePalette(
+                    "nord", false,
+                    0xFF242933, 0xFF292E39, 0xFF2E3440, 0xFF3B4252, 0xFF434C5E, 0xFF4C566A,
+                    0xFF272C36, 0xFF323846, 0xFF1E222A, 0xB814181E,
+                    0x14ECEFF4, 0x24ECEFF4, 0x8C88C0D0,
+                    0xFFECEFF4, 0xFFD8DEE9, 0xFF9BA5B8, 0xFF737E94, 0xFF242933,
+                    0xFF88C0D0, 0xFF242933,
+                    0xFFBF616A, 0xFFD08770, 0xFFEBCB8B, 0xFFA3BE8C, 0xFF88C0D0, 0xFFB48EAD,
+                    0x29, 0x6B, 0x1A, 0x66
+                );
             }
+            if ("tokyo_night".equals(id)) {
+                if (light) {
+                    return new ThemePalette(
+                        "tokyo_night", true,
+                        0xFFD5D6DB, 0xFFDCDEE4, 0xFFE1E2E7, 0xFFECEEF2, 0xFFE5E7EC, 0xFFD9DCE3,
+                        0xFFD0D2DA, 0xFFF2F3F7, 0xFF1A1B26, 0x751A1B26,
+                        0x1A3760BF, 0x2E3760BF, 0x852E7DE9,
+                        0xFF2B3459, 0xFF434E73, 0xFF5F6887, 0xFF7C84A1, 0xFFF2F3F7,
+                        0xFF2E7DE9, 0xFFFFFFFF,
+                        0xFFC64343, 0xFFB15C00, 0xFF8C6C3E, 0xFF4E751A, 0xFF007197, 0xFF7847BD,
+                        0x21, 0x61, 0x14, 0x5C
+                    );
+                }
+                return new ThemePalette(
+                    "tokyo_night", false,
+                    0xFF16161E, 0xFF181822, 0xFF1A1B26, 0xFF24283B, 0xFF2B3046, 0xFF343A55,
+                    0xFF1F2335, 0xFF1F2335, 0xFF13141B, 0xB80A0B12,
+                    0x14C0CAF5, 0x24C0CAF5, 0x8C7AA2F7,
+                    0xFFC0CAF5, 0xFFA9B1D6, 0xFF7F87AA, 0xFF565F89, 0xFF16161E,
+                    0xFF7AA2F7, 0xFF16161E,
+                    0xFFF7768E, 0xFFFF9E64, 0xFFE0AF68, 0xFF9ECE6A, 0xFF7DCFFF, 0xFFBB9AF7,
+                    0x26, 0x61, 0x17, 0x61
+                );
+            }
+            if ("modus".equals(id)) {
+                if (light) {
+                    return new ThemePalette(
+                        "modus", true,
+                        0xFFEFEFEF, 0xFFF2F2F2, 0xFFFFFFFF, 0xFFF7F7F7, 0xFFEDEDED, 0xFFE0E0E0,
+                        0xFFEAEAEA, 0xFFFFFFFF, 0xFF181818, 0x80000000,
+                        0x24000000, 0x3D000000, 0xA60031A9,
+                        0xFF000000, 0xFF282828, 0xFF595959, 0xFF767676, 0xFFFFFFFF,
+                        0xFF0031A9, 0xFFFFFFFF,
+                        0xFFA60000, 0xFF884900, 0xFF6F5500, 0xFF006800, 0xFF005E8B, 0xFF531AB6,
+                        0x1C, 0x66, 0x14, 0x6B
+                    );
+                }
+                return new ThemePalette(
+                    "modus", false,
+                    0xFF0D0E1C, 0xFF111111, 0xFF000000, 0xFF1E1E1E, 0xFF2A2A2A, 0xFF363636,
+                    0xFF171717, 0xFF141414, 0xFF262626, 0xC7000000,
+                    0x24FFFFFF, 0x3DFFFFFF, 0xB32FAFFF,
+                    0xFFFFFFFF, 0xFFD4D4D4, 0xFF989898, 0xFF737373, 0xFF000000,
+                    0xFF2FAFFF, 0xFF000000,
+                    0xFFFF5F59, 0xFFFEC43F, 0xFFD0BC00, 0xFF44BC44, 0xFF00D3D0, 0xFFB6A0FF,
+                    0x29, 0x70, 0x1A, 0x6E
+                );
+            }
+            if ("everforest".equals(id)) {
+                if (light) {
+                    return new ThemePalette(
+                        "everforest", true,
+                        0xFFEFEBD4, 0xFFF4F0D9, 0xFFFDF6E3, 0xFFFFFBF0, 0xFFF4F0D9, 0xFFE6E2CC,
+                        0xFFECE7D0, 0xFFFFFDF5, 0xFF343F44, 0x73343F44,
+                        0x1F5C6A72, 0x335C6A72, 0x8C5A7532,
+                        0xFF3D484D, 0xFF5C6A72, 0xFF708089, 0xFF8D9B93, 0xFFFDF6E3,
+                        0xFF5A7532, 0xFFFDF6E3,
+                        0xFFD4474A, 0xFFCC6329, 0xFFA67E00, 0xFF5A7532, 0xFF2E8B6E, 0xFFAD4F82,
+                        0x1F, 0x61, 0x14, 0x5E
+                    );
+                }
+                return new ThemePalette(
+                    "everforest", false,
+                    0xFF232A2E, 0xFF282F34, 0xFF2D353B, 0xFF343F44, 0xFF3D484D, 0xFF475258,
+                    0xFF272E33, 0xFF2F383E, 0xFF1E2326, 0xB8161B1E,
+                    0x17D3C6AA, 0x29D3C6AA, 0x8CA7C080,
+                    0xFFD3C6AA, 0xFFBDC3AF, 0xFF9DA9A0, 0xFF7A8478, 0xFF232A2E,
+                    0xFFA7C080, 0xFF232A2E,
+                    0xFFE67E80, 0xFFE69875, 0xFFDBBC7F, 0xFFA7C080, 0xFF83C092, 0xFFD699B6,
+                    0x26, 0x61, 0x17, 0x61
+                );
+            }
+            if ("gruvbox".equals(id)) {
+                if (light) {
+                    return new ThemePalette(
+                        "gruvbox", true,
+                        0xFFEBDBB2, 0xFFF2E5BC, 0xFFFBF1C7, 0xFFFFF9E6, 0xFFF2E5BC, 0xFFE5D5A8,
+                        0xFFEBDBB2, 0xFFFFFBF0, 0xFF282828, 0x75282828,
+                        0x1F3C3836, 0x333C3836, 0x8CB57614,
+                        0xFF282828, 0xFF504945, 0xFF665C54, 0xFF7C6F64, 0xFFFBF1C7,
+                        0xFF3C3836, 0xFFFABD2F,
+                        0xFF9D0006, 0xFFAF3A03, 0xFFB57614, 0xFF79740E, 0xFF076678, 0xFF8F3F71,
+                        0x1F, 0x61, 0x14, 0x5E
+                    );
+                }
+                return new ThemePalette(
+                    "gruvbox", false,
+                    0xFF1D2021, 0xFF222222, 0xFF282828, 0xFF32302F, 0xFF3C3836, 0xFF504945,
+                    0xFF21201E, 0xFF2C2A29, 0xFF181A1B, 0xB8121210,
+                    0x17EBDBB2, 0x26EBDBB2, 0x8CFABD2F,
+                    0xFFEBDBB2, 0xFFD5C4A1, 0xFFA89984, 0xFF7C6F64, 0xFF1D2021,
+                    0xFFFABD2F, 0xFF1D2021,
+                    0xFFFB4934, 0xFFFE8019, 0xFFFABD2F, 0xFFB8BB26, 0xFF83A598, 0xFFD3869B,
+                    0x26, 0x61, 0x17, 0x61
+                );
+            }
+            if ("srcery".equals(id)) {
+                return new ThemePalette(
+                    "srcery", false,
+                    0xFF141311, 0xFF181715, 0xFF1C1B19, 0xFF262522, 0xFF2D2C29, 0xFF3A3834,
+                    0xFF171614, 0xFF22211E, 0xFF100F0E, 0xC20C0B0A,
+                    0x17FCE8C3, 0x29FCE8C3, 0x8CFBB829,
+                    0xFFFCE8C3, 0xFFD4C3A3, 0xFF918175, 0xFF6C6057, 0xFF1C1B19,
+                    0xFFFBB829, 0xFF1C1B19,
+                    0xFFEF2F27, 0xFFFF5F00, 0xFFFBB829, 0xFF519F50, 0xFF0AAEB3, 0xFFE02C6D,
+                    0x26, 0x66, 0x1A, 0x66
+                );
+            }
+            if ("gotham".equals(id)) {
+                return new ThemePalette(
+                    "gotham", false,
+                    0xFF090D10, 0xFF0A0F14, 0xFF0C1014, 0xFF11151C, 0xFF172129, 0xFF1E2C36,
+                    0xFF0A0E12, 0xFF10151B, 0xFF070A0D, 0xC704070A,
+                    0x1799D1CE, 0x2999D1CE, 0x942AA889,
+                    0xFF99D1CE, 0xFF7FAEB0, 0xFF599CAB, 0xFF3D6B75, 0xFF0A0F14,
+                    0xFF2AA889, 0xFF0A0F14,
+                    0xFFC23127, 0xFFD26937, 0xFFEDB443, 0xFF2AA889, 0xFF33859E, 0xFF888CA6,
+                    0x29, 0x6B, 0x1C, 0x6B
+                );
+            }
+            if ("sakura".equals(id)) {
+                return new ThemePalette(
+                    "sakura", true,
+                    0xFFF8E2E7, 0xFFFBE8EE, 0xFFFEEDF3, 0xFFFFF8FA, 0xFFFBE8EE, 0xFFF2D3DB,
+                    0xFFF6DCE3, 0xFFFFF9FB, 0xFF423337, 0x6B423337,
+                    0x1C564448, 0x33564448, 0x80DF2D52,
+                    0xFF423337, 0xFF564448, 0xFF755F64, 0xFF967D83, 0xFFFFF8FA,
+                    0xFFDF2D52, 0xFFFFFFFF,
+                    0xFFDF2D52, 0xFFD95414, 0xFF9E7037, 0xFF2E916D, 0xFF1D8991, 0xFF5E2180,
+                    0x1F, 0x5E, 0x14, 0x5E
+                );
+            }
+            if (light) {
+                return new ThemePalette(
+                    "monokai_pro", true,
+                    0xFFEEEBE5, 0xFFF3F0EA, 0xFFFAF8F4, 0xFFFFFFFF, 0xFFF5F2EC, 0xFFEAE5DC,
+                    0xFFEDEAE3, 0xFFFFFFFF, 0xFF221F22, 0x7A161417,
+                    0x14221F22, 0x24221F22, 0x8C9A6F00,
+                    0xFF221F22, 0xFF4C494D, 0xFF69656A, 0xFF868288, 0xFFFCFCFA,
+                    0xFF2D2A2E, 0xFFFFD866,
+                    0xFFCF2F59, 0xFFC4581F, 0xFF9A6F00, 0xFF3F7D19, 0xFF0B7A8C, 0xFF624AC2,
+                    0x1F, 0x5E, 0x12, 0x57
+                );
+            }
+            return new ThemePalette(
+                "monokai_pro", false,
+                0xFF1E1C1F, 0xFF221F22, 0xFF2D2A2E, 0xFF343136, 0xFF3B383D, 0xFF423F45,
+                0xFF272428, 0xFF2A272B, 0xFF1D1B1E, 0xAD121013,
+                0x14FCFCFA, 0x21FCFCFA, 0x80FFD866,
+                0xFFFCFCFA, 0xFFC9C7C6, 0xFF9A9899, 0xFF727072, 0xFF1E1C1F,
+                0xFFFFD866, 0xFF1E1C1F,
+                0xFFFF6188, 0xFFFC9867, 0xFFFFD866, 0xFFA9DC76, 0xFF78DCE8, 0xFFAB9DF2,
+                0x24, 0x59, 0x14, 0x5C
+            );
         }
 
         static ThemePalette resolve(Context ctx, String mode) {
-            if ("light".equals(mode)) return new ThemePalette(true);
-            if ("dark".equals(mode)) return new ThemePalette(false);
-            int uiMode = ctx.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
-            return new ThemePalette(uiMode != Configuration.UI_MODE_NIGHT_YES);
+            return resolve(ctx, mode, "monokai_pro");
+        }
+
+        static ThemePalette resolve(Context ctx, String mode, String themeId) {
+            String normId = normalizeThemeId(themeId);
+            String effMode = resolveEffectiveMode(mode, normId);
+            boolean light;
+            if ("light".equals(effMode)) {
+                light = true;
+            } else if ("dark".equals(effMode)) {
+                light = false;
+            } else {
+                int uiMode = ctx.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+                light = uiMode != Configuration.UI_MODE_NIGHT_YES;
+            }
+            return build(normId, light);
         }
 
         int priorityColor(String priority) {
@@ -666,6 +872,190 @@ public final class Tarefas {
             b.set(Calendar.HOUR_OF_DAY, 12);
             long diffMs = b.getTimeInMillis() - a.getTimeInMillis();
             return Math.round(diffMs / (24.0 * 60.0 * 60.0 * 1000.0));
+        }
+
+        private static String matchTitleCase(String orig, String rep) {
+            if (orig == null || orig.isEmpty() || rep == null || rep.isEmpty()) return rep;
+            char ch = orig.charAt(0);
+            if (Character.isUpperCase(ch)) {
+                return Character.toUpperCase(rep.charAt(0)) + rep.substring(1);
+            }
+            return rep;
+        }
+
+        private static String normRelPrefix(String rawPref) {
+            if (rawPref == null) return "em ";
+            String low = rawPref.toLowerCase(Locale.ROOT);
+            if (low.matches("^daqui\\s+(?:a|ha|h[áa])\\s+$")) return "daqui a ";
+            if (low.matches("^daqui\\s+em\\s+$")) return "daqui em ";
+            if (low.matches("^daqui\\s+$")) return "daqui ";
+            if (low.matches("^dentro\\s+de\\s+$")) return "dentro de ";
+            if (low.matches("^dentre\\s+$")) return "dentre ";
+            return "em ";
+        }
+
+        private static final String DYN_NUM_WORD_RE = "(?:\\d{1,3}|um|uma|dois|duas|tr[eê]s|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|quinze|vinte|trinta|meia)";
+        private static final String DYN_TIME_UNIT_RE = "(?:minutos?|mins?|horas?|hrs?|h)";
+        private static final String DYN_DAY_UNIT_RE = "(?:dias?|semanas?|sems?|quinzenas?|m[eê]s|meses|anos?)";
+        private static final String DYN_PREF_RE = "(?:daqui\\s+(?:a|em|ha|h[áa])\\s+|daqui\\s+|dentro\\s+de\\s+|dentre\\s+|em\\s+|ap[oó]s\\s+)";
+        private static final Pattern DYN_PREF_START_PAT = Pattern.compile("^" + DYN_PREF_RE, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+        private static final Pattern DYN_DE_NUM_PAT = Pattern.compile("de\\s+" + DYN_NUM_WORD_RE + "\\s+$", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+        private static final Pattern DYN_TODO_PAT = Pattern.compile("(?:todo|toda|todos\\s+os|todas\\s+as)\\s+$", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+        private static final Pattern DYN_TOKEN_PAT = Pattern.compile(
+            "(" + DYN_PREF_RE + "(?:(?:uma|1)\\s+hora\\s+e\\s+meia|meia\\s+hora))"
+            + "|(" + DYN_PREF_RE + ")(" + DYN_NUM_WORD_RE + ")\\s*(" + DYN_TIME_UNIT_RE + ")"
+            + "|(" + DYN_PREF_RE + ")(" + DYN_NUM_WORD_RE + ")\\s+(" + DYN_DAY_UNIT_RE + ")"
+            + "|(depois\\s+de\\s+amanh[ãa]|amanh[ãa]|hoje|ontem)"
+            + "|(daqui\\s+a\\s+pouco|logo\\s+mais)",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE
+        );
+
+        static String formatDynamicTitle(TaskItem task, Calendar now) {
+            if (task == null || task.title == null) return "";
+            String title = task.title;
+            if (title.isEmpty() || task.completed || task.dueDate == null || !task.dueDate.matches("\\d{4}-\\d{2}-\\d{2}")) {
+                return title;
+            }
+            if (now == null) now = Calendar.getInstance();
+            String todayS = toDateStr(now);
+            long diffDays = daysBetween(todayS, task.dueDate);
+            boolean hasTime = task.dueTime != null && task.dueTime.matches("\\d{2}:\\d{2}");
+            Long deltaMs = null;
+            if (hasTime) {
+                Calendar target = parseDateCal(task.dueDate);
+                if (target != null) {
+                    target.set(Calendar.HOUR_OF_DAY, Integer.parseInt(task.dueTime.substring(0, 2)));
+                    target.set(Calendar.MINUTE, Integer.parseInt(task.dueTime.substring(3, 5)));
+                    target.set(Calendar.SECOND, 0);
+                    target.set(Calendar.MILLISECOND, 0);
+                    deltaMs = target.getTimeInMillis() - now.getTimeInMillis();
+                } else {
+                    hasTime = false;
+                }
+            }
+
+            Matcher m = DYN_TOKEN_PAT.matcher(title);
+            StringBuilder out = new StringBuilder(title.length() + 16);
+            int lastEnd = 0;
+            while (m.find()) {
+                int start = m.start();
+                int end = m.end();
+                String full = m.group(0);
+                boolean prevWord = start > 0 && (Character.isLetterOrDigit(title.charAt(start - 1)) || title.charAt(start - 1) == '_');
+                boolean nextWord = end < title.length() && (Character.isLetterOrDigit(title.charAt(end)) || title.charAt(end) == '_');
+                if (prevWord || nextWord) continue;
+
+                String before = title.substring(Math.max(0, start - 18), start).toLowerCase(Locale.ROOT);
+                String gHalf = m.group(1);
+                String gTimePref = m.group(2);
+                String gTimeUnit = m.group(4);
+                String gDayPref = m.group(5);
+                String gDayUnit = m.group(7);
+                String gKw = m.group(8);
+                String gSoon = m.group(9);
+
+                if (full.toLowerCase(Locale.ROOT).startsWith("em ") && DYN_DE_NUM_PAT.matcher(before).find()) continue;
+                if ((gKw != null || gSoon != null) && DYN_TODO_PAT.matcher(before).find()) continue;
+
+                String rep = null;
+                if (gHalf != null || gTimePref != null) {
+                    if (!hasTime || deltaMs == null) continue;
+                    String rawPref;
+                    if (gHalf != null) {
+                        Matcher pm = DYN_PREF_START_PAT.matcher(gHalf);
+                        rawPref = pm.find() ? pm.group(0) : "em ";
+                    } else {
+                        rawPref = gTimePref;
+                    }
+                    String pref = normRelPrefix(rawPref);
+                    String unitLow = gTimeUnit != null ? gTimeUnit.toLowerCase(Locale.ROOT) : "";
+                    boolean isShort = unitLow.equals("h") || unitLow.equals("hr") || unitLow.equals("hrs") || unitLow.equals("min") || unitLow.equals("mins");
+                    boolean isHourUnit = gHalf != null || unitLow.startsWith("h");
+                    if (deltaMs > -60_000L && deltaMs <= 0L) {
+                        rep = "agora";
+                    } else if (deltaMs > 0L) {
+                        long remMin = (long) Math.ceil(deltaMs / 60_000.0);
+                        if (remMin >= 1440L) {
+                            rep = (diffDays == 1L) ? "amanhã" : (pref + diffDays + " dias");
+                        } else if (remMin >= 60L) {
+                            long remH = (long) Math.ceil(remMin / 60.0);
+                            rep = (isShort && isHourUnit)
+                                ? (pref + remH + "h")
+                                : (pref + remH + (remH == 1L ? " hora" : " horas"));
+                        } else {
+                            rep = isShort
+                                ? (pref + remMin + " min")
+                                : (pref + remMin + (remMin == 1L ? " minuto" : " minutos"));
+                        }
+                    } else {
+                        long pastMin = (-deltaMs) / 60_000L;
+                        if (pastMin < 60L) {
+                            rep = isShort
+                                ? ("há " + pastMin + " min")
+                                : ("há " + pastMin + (pastMin == 1L ? " minuto" : " minutos"));
+                        } else if (pastMin < 1440L) {
+                            long pastH = pastMin / 60L;
+                            rep = (isShort && isHourUnit)
+                                ? ("há " + pastH + "h")
+                                : ("há " + pastH + (pastH == 1L ? " hora" : " horas"));
+                        } else if (diffDays == -1L) {
+                            rep = "ontem";
+                        } else {
+                            rep = "há " + (-diffDays) + " dias";
+                        }
+                    }
+                    rep = matchTitleCase(full, rep);
+                } else if (gDayPref != null) {
+                    String pref = normRelPrefix(gDayPref);
+                    String uLow = normalizeText(gDayUnit);
+                    if (diffDays == 0L) rep = "hoje";
+                    else if (diffDays == 1L) rep = "amanhã";
+                    else if (diffDays == -1L) rep = "ontem";
+                    else if (diffDays < -1L) rep = "há " + (-diffDays) + " dias";
+                    else if ((uLow.startsWith("semana") || uLow.startsWith("sem")) && diffDays >= 7L && diffDays % 7L == 0L) {
+                        long w = diffDays / 7L;
+                        rep = pref + w + (w == 1L ? " semana" : " semanas");
+                    } else if (uLow.startsWith("quinzena") && diffDays >= 15L && diffDays % 15L == 0L) {
+                        long q = diffDays / 15L;
+                        rep = pref + q + (q == 1L ? " quinzena" : " quinzenas");
+                    } else if (uLow.startsWith("mes") && diffDays >= 30L) {
+                        long mo = Math.round(diffDays / 30.0);
+                        rep = pref + mo + (mo == 1L ? " mês" : " meses");
+                    } else if (uLow.startsWith("ano") && diffDays >= 365L) {
+                        long yr = Math.round(diffDays / 365.0);
+                        rep = pref + yr + (yr == 1L ? " ano" : " anos");
+                    } else {
+                        rep = pref + diffDays + " dias";
+                    }
+                    rep = matchTitleCase(full, rep);
+                } else if (gKw != null) {
+                    if (diffDays == 0L) rep = "hoje";
+                    else if (diffDays == 1L) rep = "amanhã";
+                    else if (diffDays == 2L) rep = "depois de amanhã";
+                    else if (diffDays == -1L) rep = "ontem";
+                    else if (diffDays > 2L) rep = "em " + diffDays + " dias";
+                    else rep = "há " + (-diffDays) + " dias";
+                    rep = matchTitleCase(full, rep);
+                } else if (gSoon != null && hasTime && deltaMs != null) {
+                    if (deltaMs > -60_000L && deltaMs <= 0L) rep = matchTitleCase(full, "agora");
+                    else if (deltaMs <= -60_000L) {
+                        long pastMin = (-deltaMs) / 60_000L;
+                        if (pastMin < 60L) rep = matchTitleCase(full, "há " + pastMin + " min");
+                        else if (pastMin < 1440L) rep = matchTitleCase(full, "há " + (pastMin / 60L) + "h");
+                        else if (diffDays == -1L) rep = matchTitleCase(full, "ontem");
+                        else rep = matchTitleCase(full, "há " + (-diffDays) + " dias");
+                    }
+                }
+
+                if (rep != null) {
+                    out.append(title, lastEnd, start);
+                    out.append(rep);
+                    lastEnd = end;
+                }
+            }
+            if (lastEnd == 0) return title;
+            out.append(title, lastEnd, title.length());
+            return out.toString();
         }
 
         static int daysInMonth(int year, int month0) {
@@ -1381,14 +1771,21 @@ public final class Tarefas {
     static final class NlpEngine {
         private static final Map<String, Integer> WEEKDAYS_MAP = new HashMap<>();
         private static final Map<String, Integer> MONTHS_MAP = new HashMap<>();
+        private static final Map<String, Integer> PT_NUM_WORDS = new HashMap<>();
         static {
             WEEKDAYS_MAP.put("domingo", 0); WEEKDAYS_MAP.put("domingos", 0); WEEKDAYS_MAP.put("dom", 0);
-            WEEKDAYS_MAP.put("segunda", 1); WEEKDAYS_MAP.put("segundas", 1); WEEKDAYS_MAP.put("segunda-feira", 1); WEEKDAYS_MAP.put("seg", 1);
-            WEEKDAYS_MAP.put("terca", 2); WEEKDAYS_MAP.put("tercas", 2); WEEKDAYS_MAP.put("terca-feira", 2); WEEKDAYS_MAP.put("ter", 2);
-            WEEKDAYS_MAP.put("quarta", 3); WEEKDAYS_MAP.put("quartas", 3); WEEKDAYS_MAP.put("quarta-feira", 3); WEEKDAYS_MAP.put("qua", 3);
-            WEEKDAYS_MAP.put("quinta", 4); WEEKDAYS_MAP.put("quintas", 4); WEEKDAYS_MAP.put("quinta-feira", 4); WEEKDAYS_MAP.put("qui", 4);
-            WEEKDAYS_MAP.put("sexta", 5); WEEKDAYS_MAP.put("sextas", 5); WEEKDAYS_MAP.put("sexta-feira", 5); WEEKDAYS_MAP.put("sex", 5);
+            WEEKDAYS_MAP.put("segunda", 1); WEEKDAYS_MAP.put("segundas", 1); WEEKDAYS_MAP.put("segunda-feira", 1); WEEKDAYS_MAP.put("2a", 1); WEEKDAYS_MAP.put("2a-feira", 1); WEEKDAYS_MAP.put("seg", 1);
+            WEEKDAYS_MAP.put("terca", 2); WEEKDAYS_MAP.put("tercas", 2); WEEKDAYS_MAP.put("terca-feira", 2); WEEKDAYS_MAP.put("3a", 2); WEEKDAYS_MAP.put("3a-feira", 2); WEEKDAYS_MAP.put("ter", 2);
+            WEEKDAYS_MAP.put("quarta", 3); WEEKDAYS_MAP.put("quartas", 3); WEEKDAYS_MAP.put("quarta-feira", 3); WEEKDAYS_MAP.put("4a", 3); WEEKDAYS_MAP.put("4a-feira", 3); WEEKDAYS_MAP.put("qua", 3);
+            WEEKDAYS_MAP.put("quinta", 4); WEEKDAYS_MAP.put("quintas", 4); WEEKDAYS_MAP.put("quinta-feira", 4); WEEKDAYS_MAP.put("5a", 4); WEEKDAYS_MAP.put("5a-feira", 4); WEEKDAYS_MAP.put("qui", 4);
+            WEEKDAYS_MAP.put("sexta", 5); WEEKDAYS_MAP.put("sextas", 5); WEEKDAYS_MAP.put("sexta-feira", 5); WEEKDAYS_MAP.put("6a", 5); WEEKDAYS_MAP.put("6a-feira", 5); WEEKDAYS_MAP.put("sex", 5);
             WEEKDAYS_MAP.put("sabado", 6); WEEKDAYS_MAP.put("sabados", 6); WEEKDAYS_MAP.put("sab", 6);
+
+            PT_NUM_WORDS.put("um", 1); PT_NUM_WORDS.put("uma", 1); PT_NUM_WORDS.put("dois", 2); PT_NUM_WORDS.put("duas", 2);
+            PT_NUM_WORDS.put("tres", 3); PT_NUM_WORDS.put("quatro", 4); PT_NUM_WORDS.put("cinco", 5); PT_NUM_WORDS.put("seis", 6);
+            PT_NUM_WORDS.put("sete", 7); PT_NUM_WORDS.put("oito", 8); PT_NUM_WORDS.put("nove", 9); PT_NUM_WORDS.put("dez", 10);
+            PT_NUM_WORDS.put("onze", 11); PT_NUM_WORDS.put("doze", 12); PT_NUM_WORDS.put("quinze", 15); PT_NUM_WORDS.put("vinte", 20);
+            PT_NUM_WORDS.put("trinta", 30);
 
             MONTHS_MAP.put("janeiro", 0); MONTHS_MAP.put("jan", 0);
             MONTHS_MAP.put("fevereiro", 1); MONTHS_MAP.put("fev", 1);
@@ -1402,6 +1799,15 @@ public final class Tarefas {
             MONTHS_MAP.put("outubro", 9); MONTHS_MAP.put("out", 9);
             MONTHS_MAP.put("novembro", 10); MONTHS_MAP.put("nov", 10);
             MONTHS_MAP.put("dezembro", 11); MONTHS_MAP.put("dez", 11);
+        }
+
+        private static Integer parsePtNumber(String tok) {
+            if (tok == null || tok.isEmpty()) return null;
+            String low = tok.toLowerCase(Locale.ROOT);
+            if (low.matches("\\d+")) {
+                try { return Integer.parseInt(low); } catch (Exception e) { return null; }
+            }
+            return PT_NUM_WORDS.get(low);
         }
 
         private static final class NormText {
@@ -1508,6 +1914,7 @@ public final class Tarefas {
             if (opts == null) opts = new NlpOptions();
 
             boolean[] mask = new boolean[rawLen];
+            boolean[] metaMask = new boolean[rawLen];
 
             // 1. Leading cluster (!, #tag, :1, :2, :3 glued together at start)
             Matcher leadMatcher = Pattern.compile("^\\s*((?:!|#[\\p{L}\\p{N}_-]+|:[123])+)\\s*").matcher(input);
@@ -1525,6 +1932,7 @@ public final class Tarefas {
                         res.hasDraft = true;
                         res.highlights.add(new HighlightSpan(s, e, "draft"));
                         applyMask(mask, s, e);
+                        applyMask(metaMask, s, e);
                         matchedAnyInCluster = true;
                     } else if (tok.startsWith("#") && !opts.ignoreTags && tok.length() > 1) {
                         String tName = tok.substring(1);
@@ -1532,6 +1940,7 @@ public final class Tarefas {
                         res.hasTags = true;
                         res.highlights.add(new HighlightSpan(s, e, "tag"));
                         applyMask(mask, s, e);
+                        applyMask(metaMask, s, e);
                         matchedAnyInCluster = true;
                     } else if (tok.startsWith(":") && !opts.ignorePriority) {
                         String prio = ":3".equals(tok) ? "high" : ":2".equals(tok) ? "medium" : "low";
@@ -1539,11 +1948,13 @@ public final class Tarefas {
                         res.hasPriority = true;
                         res.highlights.add(new HighlightSpan(s, e, "priority-" + prio));
                         applyMask(mask, s, e);
+                        applyMask(metaMask, s, e);
                         matchedAnyInCluster = true;
                     }
                 }
                 if (matchedAnyInCluster) {
                     applyMask(mask, leadMatcher.start(), leadMatcher.end());
+                    applyMask(metaMask, leadMatcher.start(), leadMatcher.end());
                 }
             }
 
@@ -1559,6 +1970,7 @@ public final class Tarefas {
                         res.hasTags = true;
                         res.highlights.add(new HighlightSpan(s, e, "tag"));
                         applyMask(mask, s, e);
+                        applyMask(metaMask, s, e);
                     }
                 }
             }
@@ -1576,6 +1988,7 @@ public final class Tarefas {
                         res.hasPriority = true;
                         res.highlights.add(new HighlightSpan(s, e, "priority-" + prio));
                         applyMask(mask, s, e);
+                        applyMask(metaMask, s, e);
                     }
                 }
             }
@@ -1629,6 +2042,7 @@ public final class Tarefas {
                             res.hasSteps = true;
                             res.highlights.add(new HighlightSpan(blockStart, rawLen, "steps"));
                             applyMask(mask, blockStart, rawLen);
+                            applyMask(metaMask, blockStart, rawLen);
                         }
                     }
                 }
@@ -1648,169 +2062,300 @@ public final class Tarefas {
 
                 // 5a. Recurrence rules
                 Matcher m;
+                String numWordPat = "(?:\\d{1,3}|um|uma|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|quinze|vinte|trinta)";
+                String wdPatList = "(?:domingos?|dom|segundas?(?:-feira)?|2a-feira|seg|tercas?(?:-feira)?|3a-feira|ter|quartas?(?:-feira)?|4a-feira|qua|quintas?(?:-feira)?|5a-feira|qui|sextas?(?:-feira)?|6a-feira|sex|sabados?|sab)";
 
-                // "todo inicio/comeco/fim/final de/da/do semana/mes/ano"
-                m = Pattern.compile("\\b(?:tod[ao]s?\\s+(?:os?\\s+|as?\\s+)?)?(?:todo\\s+|toda\\s+)(inicio|comeco|fim|final)\\s+(?:d[eao]\\s+)?(semana|mes|ano)\\b").matcher(clean);
-                if (m.find() && !isMasked(mask, toRawStart(nt, m.start(), rawLen), toRawEnd(nt, m.end(), rawLen))) {
-                    String edge = m.group(1);
-                    String unit = m.group(2);
-                    boolean isStart = "inicio".equals(edge) || "comeco".equals(edge);
-                    RecurrenceSpec rec = new RecurrenceSpec();
-                    if ("semana".equals(unit)) {
-                        rec.type = "weekly";
-                        rec.weekday = isStart ? 1 : 5;
-                        rec.anchor = isStart ? "week_start" : null;
-                        res.dueDate = DateUtils.nextRecurringWeekdayDate(rec.weekday, now);
-                    } else if ("mes".equals(unit)) {
-                        rec.type = "monthly";
-                        if (isStart) {
-                            rec.dayOfMonth = 1;
-                            rec.anchor = "month_start";
-                            res.dueDate = DateUtils.nextMonthlyDayDate(1, now);
-                        } else {
-                            rec.dayOfMonth = 31;
-                            rec.anchor = "month_end";
-                            res.dueDate = DateUtils.nextMonthEndDate(now, 0);
-                        }
-                    } else {
-                        rec.type = "yearly";
-                        if (isStart) {
-                            rec.month = 0;
-                            rec.dayOfMonth = 1;
-                            rec.anchor = "year_start";
-                            res.dueDate = DateUtils.nextYearlyDate(0, 1, now);
-                        } else {
-                            rec.month = 11;
-                            rec.dayOfMonth = 31;
-                            rec.anchor = "year_end";
-                            res.dueDate = DateUtils.nextYearlyDate(11, 31, now);
-                        }
-                    }
-                    res.recurrence = rec;
-                    schedRawRanges.add(new int[]{toRawStart(nt, m.start(), rawLen), toRawEnd(nt, m.end(), rawLen)});
-                }
-
-                // "todos os dias" / "diariamente" / "todo dia" (only when not followed by number)
-                if (res.recurrence == null) {
-                    m = Pattern.compile("\\b(todos\\s+os\\s+dias|tod[oa]\\s+dia(?!\\s+\\d)|diariamente|por\\s+dia)\\b").matcher(clean);
-                    if (m.find() && !isMasked(mask, toRawStart(nt, m.start(), rawLen), toRawEnd(nt, m.end(), rawLen))) {
-                        RecurrenceSpec rec = new RecurrenceSpec();
-                        rec.type = "daily";
-                        res.recurrence = rec;
-                        res.dueDate = today;
-                        schedRawRanges.add(new int[]{toRawStart(nt, m.start(), rawLen), toRawEnd(nt, m.end(), rawLen)});
-                    }
-                }
-
-                // "dias uteis" / "segunda a sexta"
-                if (res.recurrence == null) {
-                    m = Pattern.compile("\\b((?:nos\\s+|em\\s+)?dias\\s+uteis|de\\s+segunda\\s+a\\s+sexta|segunda\\s+a\\s+sexta)\\b").matcher(clean);
-                    if (m.find() && !isMasked(mask, toRawStart(nt, m.start(), rawLen), toRawEnd(nt, m.end(), rawLen))) {
-                        RecurrenceSpec rec = new RecurrenceSpec();
-                        rec.type = "weekdays";
-                        res.recurrence = rec;
-                        res.dueDate = DateUtils.nextCustomWeekdayDate(Arrays.asList(1, 2, 3, 4, 5), now);
-                        schedRawRanges.add(new int[]{toRawStart(nt, m.start(), rawLen), toRawEnd(nt, m.end(), rawLen)});
-                    }
-                }
-
-                // "fins de semana" / "todo fim de semana"
-                if (res.recurrence == null) {
-                    m = Pattern.compile("\\b((?:nos\\s+|aos\\s+|todo\\s+|todos\\s+os\\s+)?fins?\\s+de\\s+semana)\\b").matcher(clean);
-                    if (m.find() && !isMasked(mask, toRawStart(nt, m.start(), rawLen), toRawEnd(nt, m.end(), rawLen))) {
-                        RecurrenceSpec rec = new RecurrenceSpec();
-                        rec.type = "weekends";
-                        res.recurrence = rec;
-                        res.dueDate = DateUtils.nextWeekendDate(now);
-                        schedRawRanges.add(new int[]{toRawStart(nt, m.start(), rawLen), toRawEnd(nt, m.end(), rawLen)});
-                    }
-                }
-
-                // "a cada N dias/semanas/meses"
-                if (res.recurrence == null) {
-                    m = Pattern.compile("\\ba\\s+cada\\s+(\\d{1,3})\\s+(dias?|semanas?|mes(?:es)?)\\b").matcher(clean);
-                    if (m.find() && !isMasked(mask, toRawStart(nt, m.start(), rawLen), toRawEnd(nt, m.end(), rawLen))) {
-                        int n = Math.max(1, Integer.parseInt(m.group(1)));
+                // "todo inicio/comeco/fim/final/ultimo dia/primeiro dia de/da/do semana/mes/ano"
+                m = Pattern.compile("\\b(?:tod[oa]s?\\s+(?:os\\s+|as\\s+)?|a\\s+cada\\s+)(?:(?:o|a)\\s+)?(inicio|comeco|fim|final|ultimo\\s+dia|primeiro\\s+dia)\\s+(?:da|de|do)\\s+(semana|mes|ano)\\b").matcher(clean);
+                if (m.find()) {
+                    int rs = toRawStart(nt, m.start(), rawLen);
+                    int re = toRawEnd(nt, m.end(), rawLen);
+                    if (!isMasked(mask, rs, re)) {
+                        String edge = m.group(1);
                         String unit = m.group(2);
+                        boolean isStart = "inicio".equals(edge) || "comeco".equals(edge) || edge.startsWith("primeiro");
                         RecurrenceSpec rec = new RecurrenceSpec();
-                        rec.interval = n;
-                        if (unit.startsWith("dia")) {
-                            rec.type = n == 1 ? "daily" : "every_n_days";
-                        } else if (unit.startsWith("semana")) {
-                            rec.type = n == 1 ? "weekly" : "every_n_weeks";
+                        if ("semana".equals(unit)) {
+                            rec.type = "weekly";
+                            rec.weekday = isStart ? 1 : 5;
+                            rec.anchor = isStart ? "week_start" : null;
+                            res.dueDate = DateUtils.nextRecurringWeekdayDate(rec.weekday, now);
+                        } else if ("mes".equals(unit)) {
+                            rec.type = "monthly";
+                            if (isStart) {
+                                rec.dayOfMonth = 1;
+                                rec.anchor = "month_start";
+                                res.dueDate = DateUtils.nextMonthlyDayDate(1, now);
+                            } else {
+                                rec.dayOfMonth = 31;
+                                rec.anchor = "month_end";
+                                res.dueDate = DateUtils.nextMonthEndDate(now, 0);
+                            }
                         } else {
-                            rec.type = n == 1 ? "monthly" : "every_n_months";
+                            rec.type = "yearly";
+                            if (isStart) {
+                                rec.month = 0;
+                                rec.dayOfMonth = 1;
+                                rec.anchor = "year_start";
+                                res.dueDate = DateUtils.nextYearlyDate(0, 1, now);
+                            } else {
+                                rec.month = 11;
+                                rec.dayOfMonth = 31;
+                                rec.anchor = "year_end";
+                                res.dueDate = DateUtils.nextYearlyDate(11, 31, now);
+                            }
                         }
                         res.recurrence = rec;
-                        res.dueDate = today;
-                        schedRawRanges.add(new int[]{toRawStart(nt, m.start(), rawLen), toRawEnd(nt, m.end(), rawLen)});
+                        applyMask(mask, rs, re);
+                        res.highlights.add(new HighlightSpan(rs, re, "schedule"));
                     }
                 }
 
-                // "toda seg, qua e sex" / "toda segunda e quarta" / "todas as segundas e quartas" / "toda terca"
+                // "dia sim dia nao"
                 if (res.recurrence == null) {
-                    String wdPat = "(domingos?|dom|segundas?(?:-feira)?|seg|tercas?(?:-feira)?|ter|quartas?(?:-feira)?|qua|quintas?(?:-feira)?|qui|sextas?(?:-feira)?|sex|sabados?|sab)";
-                    m = Pattern.compile("\\b(?:tod[ao]s?\\s+(?:as\\s+|os\\s+)?)" + wdPat + "(?:\\s*(?:,|e)\\s*" + wdPat + ")*\\b").matcher(clean);
-                    if (m.find() && !isMasked(mask, toRawStart(nt, m.start(), rawLen), toRawEnd(nt, m.end(), rawLen))) {
-                        Matcher wm = Pattern.compile("\\b" + wdPat + "\\b").matcher(m.group());
-                        List<Integer> dows = new ArrayList<>();
-                        while (wm.find()) {
-                            Integer dow = WEEKDAYS_MAP.get(wm.group(1));
-                            if (dow != null && !dows.contains(dow)) dows.add(dow);
-                        }
-                        if (dows.size() == 1) {
+                    m = Pattern.compile("\\b(?:um\\s+)?dia\\s+sim\\s*,?\\s*(?:um\\s+)?dia\\s+nao\\b").matcher(clean);
+                    if (m.find()) {
+                        int rs = toRawStart(nt, m.start(), rawLen);
+                        int re = toRawEnd(nt, m.end(), rawLen);
+                        if (!isMasked(mask, rs, re)) {
                             RecurrenceSpec rec = new RecurrenceSpec();
-                            rec.type = "weekly";
-                            rec.weekday = dows.get(0);
+                            rec.type = "every_n_days";
+                            rec.interval = 2;
                             res.recurrence = rec;
-                            res.dueDate = DateUtils.nextRecurringWeekdayDate(rec.weekday, now);
-                            schedRawRanges.add(new int[]{toRawStart(nt, m.start(), rawLen), toRawEnd(nt, m.end(), rawLen)});
-                        } else if (dows.size() > 1) {
-                            Collections.sort(dows);
+                            res.dueDate = today;
+                            applyMask(mask, rs, re);
+                            res.highlights.add(new HighlightSpan(rs, re, "schedule"));
+                        }
+                    }
+                }
+
+                // "semana sim semana nao"
+                if (res.recurrence == null) {
+                    m = Pattern.compile("\\b(?:uma\\s+)?semana\\s+sim\\s*,?\\s*(?:uma\\s+)?semana\\s+nao\\b").matcher(clean);
+                    if (m.find()) {
+                        int rs = toRawStart(nt, m.start(), rawLen);
+                        int re = toRawEnd(nt, m.end(), rawLen);
+                        if (!isMasked(mask, rs, re)) {
+                            RecurrenceSpec rec = new RecurrenceSpec();
+                            rec.type = "every_n_weeks";
+                            rec.interval = 2;
+                            res.recurrence = rec;
+                            res.dueDate = today;
+                            applyMask(mask, rs, re);
+                            res.highlights.add(new HighlightSpan(rs, re, "schedule"));
+                        }
+                    }
+                }
+
+                // "todos os dias" / "todo santo dia" / "cada dia" / "diariamente" / "1x por dia"
+                if (res.recurrence == null) {
+                    m = Pattern.compile("\\b(?:todos?\\s+os\\s+dias|todo\\s+(?:santo\\s+)?dia(?!\\s*\\d)|cada\\s+dia|diariamente|por\\s+dia|(?:1x|uma\\s+vez)\\s+(?:por|ao)\\s+dia)\\b").matcher(clean);
+                    if (m.find()) {
+                        int rs = toRawStart(nt, m.start(), rawLen);
+                        int re = toRawEnd(nt, m.end(), rawLen);
+                        if (!isMasked(mask, rs, re)) {
+                            RecurrenceSpec rec = new RecurrenceSpec();
+                            rec.type = "daily";
+                            res.recurrence = rec;
+                            res.dueDate = today;
+                            applyMask(mask, rs, re);
+                            res.highlights.add(new HighlightSpan(rs, re, "schedule"));
+                        }
+                    }
+                }
+
+                // "dias uteis" / "de segunda a sexta"
+                if (res.recurrence == null) {
+                    m = Pattern.compile("\\b(?:(?:nos|todos\\s+os|em)\\s+)?(?:dias\\s+uteis|(?:de\\s+)?segunda(?:-feira)?\\s+a\\s+sexta(?:-feira)?)\\b").matcher(clean);
+                    if (m.find()) {
+                        int rs = toRawStart(nt, m.start(), rawLen);
+                        int re = toRawEnd(nt, m.end(), rawLen);
+                        if (!isMasked(mask, rs, re)) {
+                            RecurrenceSpec rec = new RecurrenceSpec();
+                            rec.type = "weekdays";
+                            res.recurrence = rec;
+                            res.dueDate = DateUtils.nextCustomWeekdayDate(Arrays.asList(1, 2, 3, 4, 5), now);
+                            applyMask(mask, rs, re);
+                            res.highlights.add(new HighlightSpan(rs, re, "schedule"));
+                        }
+                    }
+                }
+
+                // "de segunda a sabado" / "de terca a sexta" / "de terca a sabado"
+                if (res.recurrence == null) {
+                    m = Pattern.compile("\\b(?:de\\s+)?(segunda(?:-feira)?|terca(?:-feira)?)\\s+a\\s+(sexta(?:-feira)?|sabado)\\b").matcher(clean);
+                    if (m.find()) {
+                        int rs = toRawStart(nt, m.start(), rawLen);
+                        int re = toRawEnd(nt, m.end(), rawLen);
+                        if (!isMasked(mask, rs, re)) {
+                            int sIdx = m.group(1).startsWith("terca") ? 2 : 1;
+                            int eIdx = m.group(2).startsWith("sabado") ? 6 : 5;
+                            List<Integer> dows = new ArrayList<>();
+                            for (int d = sIdx; d <= eIdx; d++) dows.add(d);
                             RecurrenceSpec rec = new RecurrenceSpec();
                             rec.type = "custom_weekdays";
                             rec.days = dows;
                             res.recurrence = rec;
                             res.dueDate = DateUtils.nextCustomWeekdayDate(dows, now);
-                            schedRawRanges.add(new int[]{toRawStart(nt, m.start(), rawLen), toRawEnd(nt, m.end(), rawLen)});
+                            applyMask(mask, rs, re);
+                            res.highlights.add(new HighlightSpan(rs, re, "schedule"));
                         }
                     }
                 }
 
-                // "todo dia 15" / "todo dia 10 de maio"
+                // "fins de semana" / "todo fds" / "sabados e domingos"
                 if (res.recurrence == null) {
-                    m = Pattern.compile("\\btod[oa]\\s+(?:o\\s+)?dia\\s+(\\d{1,2})(?:\\s+de\\s+(janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro|jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez))?\\b").matcher(clean);
-                    if (m.find() && !isMasked(mask, toRawStart(nt, m.start(), rawLen), toRawEnd(nt, m.end(), rawLen))) {
-                        int day = Math.max(1, Math.min(31, Integer.parseInt(m.group(1))));
-                        String monthName = m.group(2);
-                        RecurrenceSpec rec = new RecurrenceSpec();
-                        if (monthName != null && MONTHS_MAP.containsKey(monthName)) {
-                            rec.type = "yearly";
-                            rec.month = MONTHS_MAP.get(monthName);
-                            rec.dayOfMonth = day;
-                            res.dueDate = DateUtils.nextYearlyDate(rec.month, day, now);
-                        } else {
-                            rec.type = "monthly";
-                            rec.dayOfMonth = day;
-                            res.dueDate = DateUtils.nextMonthlyDayDate(day, now);
+                    m = Pattern.compile("\\b(?:(?:nos|aos|todos?\\s+os?|todo)\\s+)?(?:fins?\\s+de\\s+semana|finais?\\s+de\\s+semana|fds|sabados?\\s+e\\s+domingos?|domingos?\\s+e\\s+sabados?)\\b").matcher(clean);
+                    if (m.find()) {
+                        String fullWe = m.group();
+                        boolean isOneOffWe = fullWe.matches("^(?:esse|este|nesse|neste|proximo)\\b.*")
+                            || (!fullWe.matches("^(?:nos|aos|todos?|todo)\\b.*") && !fullWe.matches(".*(?:finais|fins)\\s+de\\s+semana.*"));
+                        if (!isOneOffWe) {
+                            int rs = toRawStart(nt, m.start(), rawLen);
+                            int re = toRawEnd(nt, m.end(), rawLen);
+                            if (!isMasked(mask, rs, re)) {
+                                RecurrenceSpec rec = new RecurrenceSpec();
+                                rec.type = "weekends";
+                                res.recurrence = rec;
+                                res.dueDate = DateUtils.nextWeekendDate(now);
+                                applyMask(mask, rs, re);
+                                res.highlights.add(new HighlightSpan(rs, re, "schedule"));
+                            }
                         }
-                        res.recurrence = rec;
-                        schedRawRanges.add(new int[]{toRawStart(nt, m.start(), rawLen), toRawEnd(nt, m.end(), rawLen)});
                     }
                 }
 
-                // "semanalmente / todo mes / mensalmente / anualmente"
+                // "quinzenalmente" / "bimestralmente" / "trimestralmente" / "semestralmente"
                 if (res.recurrence == null) {
-                    m = Pattern.compile("\\b(semanalmente|toda\\s+semana|mensalmente|todo\\s+mes|anualmente|todo\\s+ano)\\b").matcher(clean);
-                    if (m.find() && !isMasked(mask, toRawStart(nt, m.start(), rawLen), toRawEnd(nt, m.end(), rawLen))) {
-                        String phrase = m.group(1);
-                        RecurrenceSpec rec = new RecurrenceSpec();
-                        if (phrase.contains("semana")) rec.type = "weekly";
-                        else if (phrase.contains("mes") || phrase.contains("mensal")) rec.type = "monthly";
-                        else rec.type = "yearly";
-                        res.recurrence = rec;
-                        res.dueDate = today;
-                        schedRawRanges.add(new int[]{toRawStart(nt, m.start(), rawLen), toRawEnd(nt, m.end(), rawLen)});
+                    m = Pattern.compile("\\b(quinzenalmente|quinzenal|a\\s+cada\\s+quinzena|de\\s+quinzena\\s+em\\s+quinzena|bimestralmente|a\\s+cada\\s+bimestre|trimestralmente|a\\s+cada\\s+trimestre|semestralmente|a\\s+cada\\s+semestre)\\b").matcher(clean);
+                    if (m.find()) {
+                        int rs = toRawStart(nt, m.start(), rawLen);
+                        int re = toRawEnd(nt, m.end(), rawLen);
+                        if (!isMasked(mask, rs, re)) {
+                            String tok = m.group(1);
+                            RecurrenceSpec rec = new RecurrenceSpec();
+                            if (tok.contains("quinzen")) { rec.type = "every_n_days"; rec.interval = 15; }
+                            else if (tok.contains("bimestr")) { rec.type = "every_n_months"; rec.interval = 2; }
+                            else if (tok.contains("trimestr")) { rec.type = "every_n_months"; rec.interval = 3; }
+                            else { rec.type = "every_n_months"; rec.interval = 6; }
+                            res.recurrence = rec;
+                            res.dueDate = today;
+                            applyMask(mask, rs, re);
+                            res.highlights.add(new HighlightSpan(rs, re, "schedule"));
+                        }
+                    }
+                }
+
+                // "a cada N dias/semanas/meses/anos" / "de N em N dias"
+                if (res.recurrence == null) {
+                    m = Pattern.compile("\\b(?:a\\s+cada\\s+(" + numWordPat + ")|de\\s+(" + numWordPat + ")\\s+em\\s+" + numWordPat + ")\\s+(dias?|semanas?|mes(?:es)?|anos?)\\b").matcher(clean);
+                    if (m.find()) {
+                        int rs = toRawStart(nt, m.start(), rawLen);
+                        int re = toRawEnd(nt, m.end(), rawLen);
+                        if (!isMasked(mask, rs, re)) {
+                            Integer nRaw = parsePtNumber(m.group(1) != null ? m.group(1) : m.group(2));
+                            int n = Math.max(1, nRaw != null ? nRaw : 1);
+                            String unit = m.group(3);
+                            RecurrenceSpec rec = new RecurrenceSpec();
+                            rec.interval = n;
+                            if (unit.startsWith("dia")) {
+                                rec.type = n == 1 ? "daily" : "every_n_days";
+                            } else if (unit.startsWith("semana")) {
+                                rec.type = n == 1 ? "weekly" : "every_n_weeks";
+                            } else if (unit.startsWith("mes")) {
+                                rec.type = n == 1 ? "monthly" : "every_n_months";
+                            } else {
+                                rec.type = "yearly";
+                            }
+                            res.recurrence = rec;
+                            res.dueDate = today;
+                            applyMask(mask, rs, re);
+                            res.highlights.add(new HighlightSpan(rs, re, "schedule"));
+                        }
+                    }
+                }
+
+                // "toda seg, qua e sex" / "toda 2a-feira" / "todas as segundas e quartas" / "aos domingos"
+                if (res.recurrence == null) {
+                    m = Pattern.compile("\\b(?:tod[ao]s?\\s+(?:as\\s+|os\\s+)?|aos\\s+)(" + wdPatList + "(?:\\s*(?:,|e)\\s*" + wdPatList + ")*)\\b").matcher(clean);
+                    if (m.find()) {
+                        int rs = toRawStart(nt, m.start(), rawLen);
+                        int re = toRawEnd(nt, m.end(), rawLen);
+                        if (!isMasked(mask, rs, re)) {
+                            Matcher wm = Pattern.compile("\\b(" + wdPatList + ")\\b").matcher(m.group(1));
+                            List<Integer> dows = new ArrayList<>();
+                            while (wm.find()) {
+                                Integer dow = WEEKDAYS_MAP.get(wm.group(1));
+                                if (dow != null && !dows.contains(dow)) dows.add(dow);
+                            }
+                            if (dows.size() == 1) {
+                                RecurrenceSpec rec = new RecurrenceSpec();
+                                rec.type = "weekly";
+                                rec.weekday = dows.get(0);
+                                res.recurrence = rec;
+                                res.dueDate = DateUtils.nextRecurringWeekdayDate(rec.weekday, now);
+                                applyMask(mask, rs, re);
+                                res.highlights.add(new HighlightSpan(rs, re, "schedule"));
+                            } else if (dows.size() > 1) {
+                                Collections.sort(dows);
+                                RecurrenceSpec rec = new RecurrenceSpec();
+                                rec.type = "custom_weekdays";
+                                rec.days = dows;
+                                res.recurrence = rec;
+                                res.dueDate = DateUtils.nextCustomWeekdayDate(dows, now);
+                                applyMask(mask, rs, re);
+                                res.highlights.add(new HighlightSpan(rs, re, "schedule"));
+                            }
+                        }
+                    }
+                }
+
+                // "todo dia 15" / "todo dia 10 de maio" / "dia 15 de todo mes"
+                if (res.recurrence == null) {
+                    m = Pattern.compile("\\b(?:tod[oa]\\s+(?:o\\s+)?dia\\s+(\\d{1,2})(?:\\s+de\\s+(janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro|jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez))?|dia\\s+(\\d{1,2})\\s+de\\s+(?:todo|cada)\\s+mes)\\b").matcher(clean);
+                    if (m.find()) {
+                        int day = Integer.parseInt(m.group(1) != null ? m.group(1) : m.group(3));
+                        if (day >= 1 && day <= 31) {
+                            int rs = toRawStart(nt, m.start(), rawLen);
+                            int re = toRawEnd(nt, m.end(), rawLen);
+                            if (!isMasked(mask, rs, re)) {
+                                String monthName = m.group(2);
+                                RecurrenceSpec rec = new RecurrenceSpec();
+                                if (monthName != null && MONTHS_MAP.containsKey(monthName)) {
+                                    rec.type = "yearly";
+                                    rec.month = MONTHS_MAP.get(monthName);
+                                    rec.dayOfMonth = day;
+                                    res.dueDate = DateUtils.nextYearlyDate(rec.month, day, now);
+                                } else {
+                                    rec.type = "monthly";
+                                    rec.dayOfMonth = day;
+                                    res.dueDate = DateUtils.nextMonthlyDayDate(day, now);
+                                }
+                                res.recurrence = rec;
+                                applyMask(mask, rs, re);
+                                res.highlights.add(new HighlightSpan(rs, re, "schedule"));
+                            }
+                        }
+                    }
+                }
+
+                // "semanalmente / toda santa semana / 1x por semana / mensalmente / todo mes / anualmente / todo ano"
+                if (res.recurrence == null) {
+                    m = Pattern.compile("\\b(semanalmente|toda\\s+(?:santa\\s+)?semana|cada\\s+semana|por\\s+semana|(?:1x|uma\\s+vez)\\s+(?:por|na)\\s+semana|mensalmente|todo\\s+mes|cada\\s+mes|por\\s+mes|(?:1x|uma\\s+vez)\\s+(?:por|no)\\s+mes|anualmente|todo\\s+ano|cada\\s+ano|por\\s+ano|(?:1x|uma\\s+vez)\\s+(?:por|no)\\s+ano)\\b").matcher(clean);
+                    if (m.find()) {
+                        int rs = toRawStart(nt, m.start(), rawLen);
+                        int re = toRawEnd(nt, m.end(), rawLen);
+                        if (!isMasked(mask, rs, re)) {
+                            String phrase = m.group(1);
+                            RecurrenceSpec rec = new RecurrenceSpec();
+                            if (phrase.contains("seman")) rec.type = "weekly";
+                            else if (phrase.contains("mes") || phrase.contains("mensal")) rec.type = "monthly";
+                            else rec.type = "yearly";
+                            res.recurrence = rec;
+                            res.dueDate = today;
+                            applyMask(mask, rs, re);
+                            res.highlights.add(new HighlightSpan(rs, re, "schedule"));
+                        }
                     }
                 }
 
@@ -1828,49 +2373,55 @@ public final class Tarefas {
                     {"tiradentes", "\\b(?:(?:na|no|para\\s+o|pro|pra|em)\\s+)?(?:feriado\\s+de\\s+)?tiradentes\\b"},
                     {"dia_trabalho", "\\b(?:(?:na|no|para\\s+o|pro|pra|em)\\s+)?dia\\s+do\\s+trabalh(?:o|ador)\\b"},
                     {"corpus_christi", "\\b(?:(?:na|no|para\\s+o|pro|pra|em)\\s+)?corpus\\s+christi\\b"},
-                    {"sao_joao", "\\b(?:(?:na|no|para\\s+o|pro|pra|em)\\s+)?(?:dia\\s+de\\s+)?sao\\s+joao\\b"},
-                    {"independencia", "\\b(?:(?:na|no|para\\s+a|pra|pro|em)\\s+)?(?:dia\\s+da\\s+)?independencia(?:\\s+do\\s+brasil)?\\b"},
+                    {"sao_joao", "\\b(?:(?:na|no|para\\s+o|pro|pra|em)\\s+)?(?:dia\\s+de\\s+)?(?:sao\\s+joao|festa\\s+junina)\\b"},
+                    {"independencia", "\\b(?:(?:na|no|para\\s+a|pra|pro|em)\\s+)?(?:(?:dia\\s+da\\s+)?independencia(?:\\s+do\\s+brasil)?|7\\s+de\\s+setembro)\\b"},
                     {"aparecida", "\\b(?:(?:na|no|para\\s+a|pra|pro|em)\\s+)?(?:nossa\\s+senhora\\s+aparecida|dia\\s+das\\s+criancas)\\b"},
                     {"finados", "\\b(?:(?:na|no|para\\s+o|pro|pra|em)\\s+)?(?:dia\\s+d(?:e|os)\\s+)?finados\\b"},
                     {"republica", "\\b(?:(?:na|no|para\\s+a|pra|pro|em)\\s+)?proclamacao\\s+da\\s+republica\\b"},
                     {"consciencia_negra", "\\b(?:(?:na|no|para\\s+a|pra|pro|em)\\s+)?(?:dia\\s+(?:da|de)\\s+)?(?:zumbi\\s+e\\s+da\\s+)?consciencia\\s+negra\\b"},
                     {"natal", "\\b(?:(?:na|no|para\\s+o|pro|pra|em)\\s+)?(?:dia\\s+de\\s+)?natal\\b"}
                 };
+                String namedHolAlt = "(vespera\\s+de\\s+natal|reveillon|vespera\\s+de\\s+ano[\\s-]+novo|ano[\\s-]+novo|carnaval|quarta(?:-feira)?\\s+de\\s+cinzas|sexta(?:-feira)?\\s+santa|paixao\\s+de\\s+cristo|pascoa|tiradentes|dia\\s+do\\s+trabalh(?:o|ador)|corpus\\s+christi|sao\\s+joao|festa\\s+junina|independencia(?:\\s+do\\s+brasil)?|nossa\\s+senhora\\s+aparecida|dia\\s+das\\s+criancas|finados|proclamacao\\s+da\\s+republica|consciencia\\s+negra|natal)";
 
                 // "todo/toda <feriado>"
                 if (res.recurrence == null) {
-                    m = Pattern.compile("\\b(?:tod[ao]s?\\s+(?:os\\s+|as\\s+)?)\\s*(vespera\\s+de\\s+natal|reveillon|vespera\\s+de\\s+ano[\\s-]+novo|ano[\\s-]+novo|carnaval|sexta(?:-feira)?\\s+santa|paixao\\s+de\\s+cristo|pascoa|tiradentes|dia\\s+do\\s+trabalh(?:o|ador)|corpus\\s+christi|sao\\s+joao|independencia(?:\\s+do\\s+brasil)?|nossa\\s+senhora\\s+aparecida|finados|proclamacao\\s+da\\s+republica|consciencia\\s+negra|natal)\\b").matcher(clean);
-                    if (m.find() && !isMasked(mask, toRawStart(nt, m.start(), rawLen), toRawEnd(nt, m.end(), rawLen))) {
-                        String phrase = m.group(1);
-                        for (String[] hr : namedHolidayRules) {
-                            if (Pattern.compile(hr[1]).matcher(phrase).find()) {
-                                RecurrenceSpec rec = new RecurrenceSpec();
-                                rec.type = "yearly";
-                                rec.interval = 1;
-                                rec.holidayKey = hr[0];
-                                res.recurrence = rec;
-                                res.dueDate = DateUtils.nextNamedDate(hr[0], now);
-                                holidayRawRanges.add(new int[]{toRawStart(nt, m.start(), rawLen), toRawEnd(nt, m.end(), rawLen)});
-                                break;
+                    m = Pattern.compile("\\b(?:tod[ao]s?\\s+(?:os\\s+|as\\s+)?)\\s*" + namedHolAlt + "\\b").matcher(clean);
+                    if (m.find()) {
+                        int rs = toRawStart(nt, m.start(), rawLen);
+                        int re = toRawEnd(nt, m.end(), rawLen);
+                        if (!isMasked(mask, rs, re)) {
+                            String phrase = m.group(1);
+                            for (String[] hr : namedHolidayRules) {
+                                if (Pattern.compile(hr[1]).matcher(phrase).find()) {
+                                    RecurrenceSpec rec = new RecurrenceSpec();
+                                    rec.type = "yearly";
+                                    rec.interval = 1;
+                                    rec.holidayKey = hr[0];
+                                    res.recurrence = rec;
+                                    res.dueDate = DateUtils.nextNamedDate(hr[0], now);
+                                    applyMask(mask, rs, re);
+                                    res.highlights.add(new HighlightSpan(rs, re, "holiday"));
+                                    break;
+                                }
                             }
                         }
                     }
                 }
 
-                // 5a-exc. Recurrence exceptions (parsed before one-off dates so "exceto sexta" or "exceto natal" isn't consumed as dueDate)
+                // 5a-exc. Recurrence exceptions (parsed before one-off dates)
                 if (res.recurrence != null) {
-                    Matcher ehm = Pattern.compile(",?\\s*\\b(?:menos|exceto|salvo|sem|nao\\s+(?:nos|nas|em|no|na)|tirando|fora)\\s+(?:nos?\\s+|nas?\\s+|os?\\s+|as?\\s+|em\\s+|no\\s+|na\\s+)?feriados?(?:\\s+nacionais?)?\\b").matcher(clean);
+                    String excVerb = "(?:menos|exceto|salvo|sem|nao\\s+(?:nos|nas|em|no|na)|tirando|fora|com\\s+excecao\\s+d[eao]s?|a\\s+nao\\s+ser)";
+                    Matcher ehm = Pattern.compile(",?\\s*\\b" + excVerb + "\\s+(?:nos?\\s+|nas?\\s+|os?\\s+|as?\\s+|em\\s+|no\\s+|na\\s+)?feriados?(?:\\s+nacionais?)?\\b").matcher(clean);
                     while (ehm.find()) {
                         int rs = toRawStart(nt, ehm.start(), rawLen);
                         int re = toRawEnd(nt, ehm.end(), rawLen);
                         if (!isMasked(mask, rs, re)) {
                             res.recurrence.excludeHolidays = true;
-                            exceptionRawRanges.add(new int[]{rs, re});
                             applyMask(mask, rs, re);
                             res.highlights.add(new HighlightSpan(rs, re, "exception"));
                         }
                     }
-                    Matcher enm = Pattern.compile(",?\\s*\\b(?:menos|exceto|salvo|tirando|fora)\\s+(?:nos?\\s+|nas?\\s+|os?\\s+|as?\\s+|em\\s+|no\\s+|na\\s+)?(vespera\\s+de\\s+natal|reveillon|vespera\\s+de\\s+ano[\\s-]+novo|ano[\\s-]+novo|carnaval|sexta(?:-feira)?\\s+santa|paixao\\s+de\\s+cristo|pascoa|tiradentes|dia\\s+do\\s+trabalh(?:o|ador)|corpus\\s+christi|independencia(?:\\s+do\\s+brasil)?|nossa\\s+senhora\\s+aparecida|finados|proclamacao\\s+da\\s+republica|consciencia\\s+negra|natal)\\b").matcher(clean);
+                    Matcher enm = Pattern.compile(",?\\s*\\b" + excVerb + "\\s+(?:nos?\\s+|nas?\\s+|os?\\s+|as?\\s+|em\\s+|no\\s+|na\\s+)?" + namedHolAlt + "\\b").matcher(clean);
                     while (enm.find()) {
                         int rs = toRawStart(nt, enm.start(), rawLen);
                         int re = toRawEnd(nt, enm.end(), rawLen);
@@ -1883,7 +2434,6 @@ public final class Tarefas {
                                         if (res.recurrence.excludedDates == null) res.recurrence.excludedDates = new ArrayList<>();
                                         if (!res.recurrence.excludedDates.contains(nd)) res.recurrence.excludedDates.add(nd);
                                         Collections.sort(res.recurrence.excludedDates);
-                                        exceptionRawRanges.add(new int[]{rs, re});
                                         applyMask(mask, rs, re);
                                         res.highlights.add(new HighlightSpan(rs, re, "exception"));
                                     }
@@ -1892,7 +2442,7 @@ public final class Tarefas {
                             }
                         }
                     }
-                    Matcher esm = Pattern.compile(",?\\s*\\b(?:menos|exceto|salvo|tirando|fora)\\s+(?:no\\s+|na\\s+|em\\s+)?(?:dia\\s+)?(\\d{1,2})/(\\d{1,2})(?:/(\\d{2,4}))?\\b").matcher(clean);
+                    Matcher esm = Pattern.compile(",?\\s*\\b" + excVerb + "\\s+(?:no\\s+|na\\s+|em\\s+)?(?:dia\\s+)?(\\d{1,2})/(\\d{1,2})(?:/(\\d{2,4}))?\\b").matcher(clean);
                     while (esm.find()) {
                         int rs = toRawStart(nt, esm.start(), rawLen);
                         int re = toRawEnd(nt, esm.end(), rawLen);
@@ -1914,18 +2464,16 @@ public final class Tarefas {
                             if (res.recurrence.excludedDates == null) res.recurrence.excludedDates = new ArrayList<>();
                             if (!res.recurrence.excludedDates.contains(cand)) res.recurrence.excludedDates.add(cand);
                             Collections.sort(res.recurrence.excludedDates);
-                            exceptionRawRanges.add(new int[]{rs, re});
                             applyMask(mask, rs, re);
                             res.highlights.add(new HighlightSpan(rs, re, "exception"));
                         }
                     }
-                    String excWdPat = "(domingos?|dom|segundas?(?:-feira)?|seg|tercas?(?:-feira)?|ter|quartas?(?:-feira)?|qua|quintas?(?:-feira)?|qui|sextas?(?:-feira)?|sex|sabados?|sab)";
-                    Matcher ewm = Pattern.compile(",?\\s*\\b(?:menos|exceto|salvo|tirando|fora)\\s+(?:n[ao]s?\\s+|os?\\s+|as?\\s+)?(" + excWdPat + "(?:\\s*(?:,|e)\\s*" + excWdPat + ")*)\\b").matcher(clean);
+                    Matcher ewm = Pattern.compile(",?\\s*\\b" + excVerb + "\\s+(?:n[ao]s?\\s+|os?\\s+|as?\\s+)?(" + wdPatList + "(?:\\s*(?:,|e)\\s*" + wdPatList + ")*)\\b").matcher(clean);
                     while (ewm.find()) {
                         int rs = toRawStart(nt, ewm.start(), rawLen);
                         int re = toRawEnd(nt, ewm.end(), rawLen);
                         if (!isMasked(mask, rs, re)) {
-                            Matcher dm = Pattern.compile("\\b" + excWdPat + "\\b").matcher(ewm.group(1));
+                            Matcher dm = Pattern.compile("\\b(" + wdPatList + ")\\b").matcher(ewm.group(1));
                             boolean found = false;
                             while (dm.find()) {
                                 Integer dow = WEEKDAYS_MAP.get(dm.group(1));
@@ -1937,7 +2485,6 @@ public final class Tarefas {
                             }
                             if (found) {
                                 Collections.sort(res.recurrence.excludedWeekdays);
-                                exceptionRawRanges.add(new int[]{rs, re});
                                 applyMask(mask, rs, re);
                                 res.highlights.add(new HighlightSpan(rs, re, "exception"));
                             }
@@ -1945,119 +2492,259 @@ public final class Tarefas {
                     }
                 }
 
-                // 5b. One-off relative offsets: "daqui a 20 minutos / 2 horas / 3 dias / 2 semanas"
+                // 5b. One-off relative offsets: "daqui meia hora", "daqui uma hora e meia", "daqui 5 dias", "em 20 dias", "dentro de 2 horas"
                 if (res.dueDate == null) {
-                    m = Pattern.compile("\\bdaqui\\s+(?:a|em)\\s+(\\d{1,3})\\s+(minutos?|mins?|horas?|hrs?|dias?|semanas?|mes(?:es)?|anos?)\\b").matcher(clean);
-                    if (m.find() && !isMasked(mask, toRawStart(nt, m.start(), rawLen), toRawEnd(nt, m.end(), rawLen))) {
-                        int n = Integer.parseInt(m.group(1));
-                        String unit = m.group(2);
-                        Calendar c = (Calendar) now.clone();
-                        if (unit.startsWith("min")) {
-                            c.add(Calendar.MINUTE, n);
+                    m = Pattern.compile("\\b(?:daqui(?:\\s+(?:a|em))?|dentro\\s+de|dentre|em|apos)\\s+(?:(uma|1)\\s+hora\\s+e\\s+meia|(meia\\s+hora))\\b").matcher(clean);
+                    if (m.find()) {
+                        int rs = toRawStart(nt, m.start(), rawLen);
+                        int re = toRawEnd(nt, m.end(), rawLen);
+                        if (!isMasked(mask, rs, re)) {
+                            int mins = m.group(1) != null ? 90 : 30;
+                            Calendar c = (Calendar) now.clone();
+                            c.add(Calendar.MINUTE, mins);
                             res.dueDate = DateUtils.toDateStr(c);
                             res.dueTime = DateUtils.pad2(c.get(Calendar.HOUR_OF_DAY)) + ":" + DateUtils.pad2(c.get(Calendar.MINUTE));
-                        } else if (unit.startsWith("h")) {
-                            c.add(Calendar.HOUR_OF_DAY, n);
-                            res.dueDate = DateUtils.toDateStr(c);
-                            res.dueTime = DateUtils.pad2(c.get(Calendar.HOUR_OF_DAY)) + ":" + DateUtils.pad2(c.get(Calendar.MINUTE));
-                        } else if (unit.startsWith("dia")) {
-                            res.dueDate = DateUtils.addDays(today, n);
-                        } else if (unit.startsWith("semana")) {
-                            res.dueDate = DateUtils.addDays(today, n * 7);
-                        } else if (unit.startsWith("mes")) {
-                            res.dueDate = DateUtils.addMonths(today, n);
-                        } else {
-                            res.dueDate = DateUtils.addYears(today, n);
+                            applyMask(mask, rs, re);
+                            res.highlights.add(new HighlightSpan(rs, re, "schedule"));
                         }
-                        schedRawRanges.add(new int[]{toRawStart(nt, m.start(), rawLen), toRawEnd(nt, m.end(), rawLen)});
                     }
                 }
 
-                // 5c. "hoje", "amanha", "depois de amanha"
                 if (res.dueDate == null) {
-                    m = Pattern.compile("\\b(depois\\s+de\\s+amanha|amanha|hoje)\\b").matcher(clean);
-                    if (m.find() && !isMasked(mask, toRawStart(nt, m.start(), rawLen), toRawEnd(nt, m.end(), rawLen))) {
-                        String tok = m.group(1);
-                        if (tok.contains("depois")) res.dueDate = DateUtils.addDays(today, 2);
-                        else if ("amanha".equals(tok)) res.dueDate = DateUtils.addDays(today, 1);
-                        else res.dueDate = today;
-                        schedRawRanges.add(new int[]{toRawStart(nt, m.start(), rawLen), toRawEnd(nt, m.end(), rawLen)});
+                    m = Pattern.compile("\\b(?:daqui(?:\\s+(?:a|em|ha))?|dentro\\s+de|dentre|em|apos)\\s+(" + numWordPat + ")\\s*(minutos?|mins?|horas?|hrs?|h|dias?|semanas?|sems?|quinzenas?|mes(?:es)?|anos?)\\b").matcher(clean);
+                    if (m.find()) {
+                        int rs = toRawStart(nt, m.start(), rawLen);
+                        int re = toRawEnd(nt, m.end(), rawLen);
+                        if (!isMasked(mask, rs, re)) {
+                            Integer nObj = parsePtNumber(m.group(1));
+                            if (nObj != null && nObj >= 0) {
+                                int n = nObj;
+                                String unit = m.group(2);
+                                Calendar c = (Calendar) now.clone();
+                                if (unit.startsWith("min")) {
+                                    c.add(Calendar.MINUTE, n);
+                                    res.dueDate = DateUtils.toDateStr(c);
+                                    res.dueTime = DateUtils.pad2(c.get(Calendar.HOUR_OF_DAY)) + ":" + DateUtils.pad2(c.get(Calendar.MINUTE));
+                                } else if (unit.startsWith("hora") || unit.startsWith("hr") || unit.equals("h")) {
+                                    c.add(Calendar.HOUR_OF_DAY, n);
+                                    res.dueDate = DateUtils.toDateStr(c);
+                                    res.dueTime = DateUtils.pad2(c.get(Calendar.HOUR_OF_DAY)) + ":" + DateUtils.pad2(c.get(Calendar.MINUTE));
+                                } else if (unit.startsWith("dia")) {
+                                    res.dueDate = DateUtils.addDays(today, n);
+                                } else if (unit.startsWith("sem")) {
+                                    res.dueDate = DateUtils.addDays(today, n * 7);
+                                } else if (unit.startsWith("quinzena")) {
+                                    res.dueDate = DateUtils.addDays(today, n * 15);
+                                } else if (unit.startsWith("mes")) {
+                                    res.dueDate = DateUtils.addMonths(today, n);
+                                } else {
+                                    res.dueDate = DateUtils.addYears(today, n);
+                                }
+                                applyMask(mask, rs, re);
+                                res.highlights.add(new HighlightSpan(rs, re, "schedule"));
+                            }
+                        }
+                    }
+                }
+
+                // 5b-soon. "daqui a pouco", "logo mais", "mais tarde", "agora mesmo", "neste instante"
+                if (res.dueDate == null) {
+                    m = Pattern.compile("\\b(daqui\\s+a\\s+pouco|logo\\s+mais|mais\\s+tarde|agora\\s+mesmo|neste\\s+instante)\\b").matcher(clean);
+                    if (m.find()) {
+                        int rs = toRawStart(nt, m.start(), rawLen);
+                        int re = toRawEnd(nt, m.end(), rawLen);
+                        if (!isMasked(mask, rs, re)) {
+                            String tok = m.group(1);
+                            int mins = (tok.contains("agora") || tok.contains("instante")) ? 0 : tok.contains("pouco") ? 30 : tok.contains("logo") ? 60 : 120;
+                            Calendar c = (Calendar) now.clone();
+                            c.add(Calendar.MINUTE, mins);
+                            res.dueDate = DateUtils.toDateStr(c);
+                            res.dueTime = DateUtils.pad2(c.get(Calendar.HOUR_OF_DAY)) + ":" + DateUtils.pad2(c.get(Calendar.MINUTE));
+                            applyMask(mask, rs, re);
+                            res.highlights.add(new HighlightSpan(rs, re, "schedule"));
+                        }
+                    }
+                }
+
+                // 5c. Keywords ("hoje", "amanha", "depois de amanha", "esta noite", "proxima semana", etc.)
+                if (res.dueDate == null) {
+                    m = Pattern.compile("\\b(depois\\s+de\\s+amanha|apos\\s+amanha|no\\s+dia\\s+seguinte|amanha\\s+cedo|amanha|hoje\\s+cedo|hoje\\s+mesmo|ainda\\s+hoje|neste\\s+dia|nesse\\s+dia|hoje|esta\\s+noite|essa\\s+noite|nesta\\s+noite|nessa\\s+noite|esta\\s+tarde|essa\\s+tarde|nesta\\s+tarde|nessa\\s+tarde|esta\\s+manha|essa\\s+manha|nesta\\s+manha|esta\\s+madrugada|nesta\\s+madrugada|proxima\\s+semana|semana\\s+que\\s+vem|proximo\\s+mes|mes\\s+que\\s+vem|proximo\\s+ano|ano\\s+que\\s+vem)\\b").matcher(clean);
+                    if (m.find()) {
+                        int rs = toRawStart(nt, m.start(), rawLen);
+                        int re = toRawEnd(nt, m.end(), rawLen);
+                        if (!isMasked(mask, rs, re)) {
+                            String tok = m.group(1);
+                            if (tok.startsWith("depois") || tok.startsWith("apos") || tok.contains("seguinte")) {
+                                res.dueDate = DateUtils.addDays(today, 2);
+                            } else if ("amanha".equals(tok) || "amanha cedo".equals(tok)) {
+                                res.dueDate = DateUtils.addDays(today, 1);
+                                if (tok.endsWith("cedo") && res.dueTime == null) res.dueTime = "08:00";
+                            } else if ("hoje cedo".equals(tok)) {
+                                res.dueDate = today;
+                                if (res.dueTime == null) res.dueTime = "08:00";
+                            } else if (tok.endsWith("noite")) {
+                                res.dueDate = today;
+                                if (res.dueTime == null) res.dueTime = "19:00";
+                            } else if (tok.endsWith("tarde")) {
+                                res.dueDate = today;
+                                if (res.dueTime == null) res.dueTime = "14:00";
+                            } else if (tok.endsWith("manha")) {
+                                res.dueDate = today;
+                                if (res.dueTime == null) res.dueTime = "09:00";
+                            } else if (tok.endsWith("madrugada")) {
+                                res.dueDate = today;
+                                if (res.dueTime == null) res.dueTime = "06:00";
+                            } else if (tok.contains("semana")) {
+                                res.dueDate = DateUtils.addDays(today, 7);
+                            } else if (tok.contains("mes")) {
+                                Calendar c = Calendar.getInstance();
+                                c.set(now.get(Calendar.YEAR), now.get(Calendar.MONTH) + 1, 1, 0, 0, 0);
+                                res.dueDate = DateUtils.toDateStr(c);
+                            } else if (tok.contains("ano")) {
+                                res.dueDate = (now.get(Calendar.YEAR) + 1) + "-01-01";
+                            } else {
+                                res.dueDate = today;
+                            }
+                            applyMask(mask, rs, re);
+                            res.highlights.add(new HighlightSpan(rs, re, "schedule"));
+                        }
                     }
                 }
 
                 // 5d. Period boundaries (one-off)
                 if (res.dueDate == null) {
-                    m = Pattern.compile("\\b(?:no\\s+|na\\s+|pro\\s+|pra\\s+)?(inicio|comeco|fim|final)\\s+(?:d[eao]\\s+|dest[ae]\\s+|do\\s+proximo\\s+|da\\s+proxima\\s+)(semana|mes|ano)\\b").matcher(clean);
-                    if (m.find() && !isMasked(mask, toRawStart(nt, m.start(), rawLen), toRawEnd(nt, m.end(), rawLen))) {
-                        String full = m.group();
-                        boolean isStart = "inicio".equals(m.group(1)) || "comeco".equals(m.group(1));
-                        boolean isNext = full.contains("proximo") || full.contains("proxima");
-                        String unit = m.group(2);
-                        if ("semana".equals(unit)) {
-                            int targetDow = isStart ? 1 : 5;
-                            String base = DateUtils.nextRecurringWeekdayDate(targetDow, now);
-                            res.dueDate = isNext ? DateUtils.addDays(base, 7) : base;
-                        } else if ("mes".equals(unit)) {
-                            if (isStart) {
-                                int off = isNext ? 1 : 0;
-                                Calendar c = Calendar.getInstance();
-                                c.set(now.get(Calendar.YEAR), now.get(Calendar.MONTH) + off, 1, 0, 0, 0);
+                    m = Pattern.compile("\\b(?:no\\s+|na\\s+|pro\\s+|pra\\s+)?(inicio|comeco|meio|metade|fim|final|ultimo\\s+dia|primeiro\\s+dia|virada)\\s+(da|de|do|desta|deste|dessa|desse|proxima|proximo)\\s+(semana|mes|ano)\\b").matcher(clean);
+                    if (m.find()) {
+                        int rs = toRawStart(nt, m.start(), rawLen);
+                        int re = toRawEnd(nt, m.end(), rawLen);
+                        if (!isMasked(mask, rs, re)) {
+                            String edge = m.group(1);
+                            boolean isStart = "inicio".equals(edge) || "comeco".equals(edge) || edge.startsWith("primeiro");
+                            boolean isMid = "meio".equals(edge) || "metade".equals(edge);
+                            boolean isNext = m.group(2).startsWith("proxim");
+                            String unit = m.group(3);
+                            Calendar c = (Calendar) now.clone();
+                            c.set(Calendar.HOUR_OF_DAY, 0);
+                            c.set(Calendar.MINUTE, 0);
+                            c.set(Calendar.SECOND, 0);
+                            c.set(Calendar.MILLISECOND, 0);
+                            if ("semana".equals(unit)) {
+                                if (isNext) c.add(Calendar.DAY_OF_MONTH, 7);
+                                int targetDow = isStart ? 1 : (isMid ? 3 : 5);
+                                while (DateUtils.getDow(c) != targetDow) c.add(Calendar.DAY_OF_MONTH, 1);
+                                res.dueDate = DateUtils.toDateStr(c);
+                            } else if ("mes".equals(unit)) {
+                                if (isNext) { c.set(Calendar.DAY_OF_MONTH, 1); c.add(Calendar.MONTH, 1); }
+                                if (isStart) {
+                                    if (c.get(Calendar.DAY_OF_MONTH) > 1 && !isNext) c.add(Calendar.MONTH, 1);
+                                    c.set(Calendar.DAY_OF_MONTH, 1);
+                                } else if (isMid) {
+                                    if (c.get(Calendar.DAY_OF_MONTH) > 15 && !isNext) c.add(Calendar.MONTH, 1);
+                                    c.set(Calendar.DAY_OF_MONTH, 15);
+                                } else {
+                                    c.set(Calendar.DAY_OF_MONTH, c.getActualMaximum(Calendar.DAY_OF_MONTH));
+                                }
                                 res.dueDate = DateUtils.toDateStr(c);
                             } else {
-                                res.dueDate = DateUtils.nextMonthEndDate(now, isNext ? 1 : 0);
+                                int y = c.get(Calendar.YEAR) + (isNext ? 1 : 0);
+                                res.dueDate = y + (isStart ? "-01-01" : (isMid ? "-07-01" : "-12-31"));
                             }
-                        } else {
-                            int y = now.get(Calendar.YEAR) + (isNext ? 1 : 0);
-                            res.dueDate = y + (isStart ? "-01-01" : "-12-31");
+                            applyMask(mask, rs, re);
+                            res.highlights.add(new HighlightSpan(rs, re, "schedule"));
                         }
-                        schedRawRanges.add(new int[]{toRawStart(nt, m.start(), rawLen), toRawEnd(nt, m.end(), rawLen)});
                     }
                 }
 
-                // 5e. Explicit date: DD/MM(/YYYY) or "dia 15 de maio" or "15 de maio"
+                // 5d-we. One-off weekend: "fim de semana", "esse fds", "proximo fds"
                 if (res.dueDate == null) {
-                    m = Pattern.compile("\\b(?:no\\s+|na\\s+|para\\s+|dia\\s+)?(\\d{1,2})/(\\d{1,2})(?:/(\\d{2,4}))?\\b").matcher(clean);
-                    if (m.find() && !isMasked(mask, toRawStart(nt, m.start(), rawLen), toRawEnd(nt, m.end(), rawLen))) {
-                        int d = Integer.parseInt(m.group(1));
+                    m = Pattern.compile("\\b(?:no\\s+|pro\\s+|pra\\s+|esse\\s+|este\\s+|nesse\\s+|neste\\s+|proximo\\s+)?(?:fim\\s+de\\s+semana|final\\s+de\\s+semana|fds)\\b").matcher(clean);
+                    if (m.find()) {
+                        int rs = toRawStart(nt, m.start(), rawLen);
+                        int re = toRawEnd(nt, m.end(), rawLen);
+                        if (!isMasked(mask, rs, re)) {
+                            int curDow = DateUtils.getDow(now);
+                            int delta = (6 - curDow + 7) % 7;
+                            if (m.group().contains("proximo") && delta < 7) delta += 7;
+                            res.dueDate = DateUtils.addDays(today, delta);
+                            applyMask(mask, rs, re);
+                            res.highlights.add(new HighlightSpan(rs, re, "schedule"));
+                        }
+                    }
+                }
+
+                // 5e-iso. Explicit ISO date: YYYY-MM-DD
+                if (res.dueDate == null) {
+                    m = Pattern.compile("\\b(\\d{4})-(\\d{2})-(\\d{2})\\b").matcher(clean);
+                    if (m.find()) {
+                        int y = Integer.parseInt(m.group(1));
                         int mo = Integer.parseInt(m.group(2)) - 1;
-                        String yStr = m.group(3);
-                        int y = now.get(Calendar.YEAR);
-                        if (yStr != null && !yStr.isEmpty()) {
-                            int parsedY = Integer.parseInt(yStr);
-                            y = parsedY < 100 ? 2000 + parsedY : parsedY;
-                        }
+                        int d = Integer.parseInt(m.group(3));
                         if (mo >= 0 && mo <= 11 && d >= 1 && d <= DateUtils.daysInMonth(y, mo)) {
-                            String cand = y + "-" + DateUtils.pad2(mo + 1) + "-" + DateUtils.pad2(d);
-                            if (yStr == null && cand.compareTo(today) < 0) {
-                                int ny = y + 1;
-                                if (d <= DateUtils.daysInMonth(ny, mo)) {
-                                    cand = ny + "-" + DateUtils.pad2(mo + 1) + "-" + DateUtils.pad2(d);
-                                }
+                            int rs = toRawStart(nt, m.start(), rawLen);
+                            int re = toRawEnd(nt, m.end(), rawLen);
+                            if (!isMasked(mask, rs, re)) {
+                                res.dueDate = y + "-" + DateUtils.pad2(mo + 1) + "-" + DateUtils.pad2(d);
+                                applyMask(mask, rs, re);
+                                res.highlights.add(new HighlightSpan(rs, re, "schedule"));
                             }
-                            res.dueDate = cand;
-                            schedRawRanges.add(new int[]{toRawStart(nt, m.start(), rawLen), toRawEnd(nt, m.end(), rawLen)});
+                        }
+                    }
+                }
+
+                // 5e. Explicit date: DD/MM(/YYYY) or DD-MM(-YYYY)
+                if (res.dueDate == null) {
+                    m = Pattern.compile("\\b(?:no\\s+|na\\s+|para\\s+|dia\\s+)?(\\d{1,2})[/-](\\d{1,2})(?:[/-](\\d{2,4}))?\\b").matcher(clean);
+                    if (m.find()) {
+                        int rs = toRawStart(nt, m.start(), rawLen);
+                        int re = toRawEnd(nt, m.end(), rawLen);
+                        if (!isMasked(mask, rs, re)) {
+                            int d = Integer.parseInt(m.group(1));
+                            int mo = Integer.parseInt(m.group(2)) - 1;
+                            String yStr = m.group(3);
+                            int y = now.get(Calendar.YEAR);
+                            if (yStr != null && !yStr.isEmpty()) {
+                                int parsedY = Integer.parseInt(yStr);
+                                y = parsedY < 100 ? 2000 + parsedY : parsedY;
+                            }
+                            if (mo >= 0 && mo <= 11 && d >= 1 && d <= DateUtils.daysInMonth(y, mo)) {
+                                String cand = y + "-" + DateUtils.pad2(mo + 1) + "-" + DateUtils.pad2(d);
+                                if (yStr == null && cand.compareTo(today) < 0) {
+                                    int ny = y + 1;
+                                    if (d <= DateUtils.daysInMonth(ny, mo)) {
+                                        cand = ny + "-" + DateUtils.pad2(mo + 1) + "-" + DateUtils.pad2(d);
+                                    }
+                                }
+                                res.dueDate = cand;
+                                applyMask(mask, rs, re);
+                                res.highlights.add(new HighlightSpan(rs, re, "schedule"));
+                            }
                         }
                     }
                 }
 
                 if (res.dueDate == null) {
-                    m = Pattern.compile("\\b(?:dia\\s+)?(\\d{1,2})\\s+de\\s+(janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro|jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)(?:\\s+de\\s+(\\d{4}))?\\b").matcher(clean);
-                    if (m.find() && !isMasked(mask, toRawStart(nt, m.start(), rawLen), toRawEnd(nt, m.end(), rawLen))) {
-                        int d = Integer.parseInt(m.group(1));
-                        Integer mo = MONTHS_MAP.get(m.group(2));
-                        int y = m.group(3) != null ? Integer.parseInt(m.group(3)) : now.get(Calendar.YEAR);
-                        if (mo != null && d >= 1 && d <= DateUtils.daysInMonth(y, mo)) {
-                            String cand = y + "-" + DateUtils.pad2(mo + 1) + "-" + DateUtils.pad2(d);
-                            if (m.group(3) == null && cand.compareTo(today) < 0) {
-                                cand = (y + 1) + "-" + DateUtils.pad2(mo + 1) + "-" + DateUtils.pad2(d);
+                    m = Pattern.compile("\\b(?:(?:no\\s+)?dia\\s+)?(\\d{1,2})\\s+de\\s+(janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro|jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)(?:\\s+de\\s+(\\d{4}))?\\b").matcher(clean);
+                    if (m.find()) {
+                        int rs = toRawStart(nt, m.start(), rawLen);
+                        int re = toRawEnd(nt, m.end(), rawLen);
+                        if (!isMasked(mask, rs, re)) {
+                            int d = Integer.parseInt(m.group(1));
+                            Integer mo = MONTHS_MAP.get(m.group(2));
+                            int y = m.group(3) != null ? Integer.parseInt(m.group(3)) : now.get(Calendar.YEAR);
+                            if (mo != null && d >= 1 && d <= DateUtils.daysInMonth(y, mo)) {
+                                String cand = y + "-" + DateUtils.pad2(mo + 1) + "-" + DateUtils.pad2(d);
+                                if (m.group(3) == null && cand.compareTo(today) < 0) {
+                                    cand = (y + 1) + "-" + DateUtils.pad2(mo + 1) + "-" + DateUtils.pad2(d);
+                                }
+                                res.dueDate = cand;
+                                applyMask(mask, rs, re);
+                                res.highlights.add(new HighlightSpan(rs, re, "schedule"));
                             }
-                            res.dueDate = cand;
-                            schedRawRanges.add(new int[]{toRawStart(nt, m.start(), rawLen), toRawEnd(nt, m.end(), rawLen)});
                         }
                     }
                 }
 
-                // 5e-hol. Named Brazilian holidays / commemorative dates (before single weekday so "sexta-feira santa" wins)
+                // 5e-hol. Named Brazilian holidays / commemorative dates
                 if (res.dueDate == null) {
                     for (String[] hr : namedHolidayRules) {
                         Matcher hm = Pattern.compile(hr[1]).matcher(clean);
@@ -2068,7 +2755,8 @@ public final class Tarefas {
                                 String nd = DateUtils.nextNamedDate(hr[0], now);
                                 if (nd != null) {
                                     res.dueDate = nd;
-                                    holidayRawRanges.add(new int[]{rs, re});
+                                    applyMask(mask, rs, re);
+                                    res.highlights.add(new HighlightSpan(rs, re, "holiday"));
                                     break;
                                 }
                             }
@@ -2076,90 +2764,157 @@ public final class Tarefas {
                     }
                 }
 
-                // 5f. Weekday one-off: "sexta", "na proxima segunda", "essa terca"
+                // 5f. Weekday one-off: "sexta", "para segunda", "na proxima segunda", "2a-feira"
                 if (res.dueDate == null) {
-                    String wdPat = "(domingo|dom|segunda(?:-feira)?|seg|terca(?:-feira)?|ter|quarta(?:-feira)?|qua|quinta(?:-feira)?|qui|sexta(?:-feira)?|sex|sabado|sab)";
-                    m = Pattern.compile("\\b(?:n[ao]\\s+|ess[ae]\\s+|nest[ae]\\s+|proxim[ao]\\s+|semana\\s+que\\s+vem\\s+)?" + wdPat + "\\b").matcher(clean);
-                    if (m.find() && !isMasked(mask, toRawStart(nt, m.start(), rawLen), toRawEnd(nt, m.end(), rawLen))) {
-                        Integer targetDow = WEEKDAYS_MAP.get(m.group(1));
-                        if (targetDow != null) {
-                            int curDow = DateUtils.getDow(now);
-                            int diff = (targetDow - curDow + 7) % 7;
-                            String full = m.group();
-                            if (diff == 0 && (full.contains("proxim") || full.contains("vem"))) {
-                                diff = 7;
+                    String wdPat = "(domingo|dom|segunda(?:-feira)?|2a-feira|seg|terca(?:-feira)?|3a-feira|ter|quarta(?:-feira)?|4a-feira|qua|quinta(?:-feira)?|5a-feira|qui|sexta(?:-feira)?|6a-feira|sex|sabado|sab)";
+                    m = Pattern.compile("\\b(?:(para|pra|pro|na|no|essa|esse|nessa|nesse|nesta|neste|proxima|proximo)\\s+)?" + wdPat + "(?:\\s+(que\\s+vem|proxima|proximo))?\\b").matcher(clean);
+                    if (m.find()) {
+                        int rs = toRawStart(nt, m.start(), rawLen);
+                        int re = toRawEnd(nt, m.end(), rawLen);
+                        if (!isMasked(mask, rs, re)) {
+                            Integer targetDow = WEEKDAYS_MAP.get(m.group(2));
+                            if (targetDow != null) {
+                                int curDow = DateUtils.getDow(now);
+                                int diff = (targetDow - curDow + 7) % 7;
+                                boolean isNext = (m.group(1) != null && m.group(1).startsWith("proxim")) || m.group(3) != null;
+                                if (diff == 0) diff = 7;
+                                if (isNext && diff < 7) diff += 7;
+                                res.dueDate = DateUtils.addDays(today, diff);
+                                applyMask(mask, rs, re);
+                                res.highlights.add(new HighlightSpan(rs, re, "schedule"));
                             }
-                            res.dueDate = DateUtils.addDays(today, diff);
-                            schedRawRanges.add(new int[]{toRawStart(nt, m.start(), rawLen), toRawEnd(nt, m.end(), rawLen)});
                         }
                     }
                 }
 
-                // 5g. Standalone "dia 15"
+                // 5g. Standalone "dia 15" / "dia 15 deste mes" / "dia 15 do proximo mes"
                 if (res.dueDate == null) {
-                    m = Pattern.compile("\\b(?:no\\s+)?dia\\s+(\\d{1,2})\\b").matcher(clean);
-                    if (m.find() && !isMasked(mask, toRawStart(nt, m.start(), rawLen), toRawEnd(nt, m.end(), rawLen))) {
+                    m = Pattern.compile("\\b(?:no\\s+)?dia\\s+(\\d{1,2})(?:\\s+d[eo]\\s+(deste|desse|proximo|mes\\s+que\\s+vem)(?:\\s+mes)?)?\\b").matcher(clean);
+                    if (m.find()) {
+                        int rs = toRawStart(nt, m.start(), rawLen);
+                        int re = toRawEnd(nt, m.end(), rawLen);
                         int d = Integer.parseInt(m.group(1));
-                        if (d >= 1 && d <= 31) {
-                            res.dueDate = DateUtils.nextMonthlyDayDate(d, now);
-                            schedRawRanges.add(new int[]{toRawStart(nt, m.start(), rawLen), toRawEnd(nt, m.end(), rawLen)});
+                        if (!isMasked(mask, rs, re) && d >= 1 && d <= 31) {
+                            Calendar c = (Calendar) now.clone();
+                            String mod = m.group(2) != null ? m.group(2) : "";
+                            if (mod.startsWith("prox") || mod.contains("que vem")) {
+                                c.set(Calendar.DAY_OF_MONTH, 1);
+                                c.add(Calendar.MONTH, 1);
+                            } else if (mod.isEmpty() && c.get(Calendar.DAY_OF_MONTH) > d) {
+                                c.set(Calendar.DAY_OF_MONTH, 1);
+                                c.add(Calendar.MONTH, 1);
+                            }
+                            int maxD = c.getActualMaximum(Calendar.DAY_OF_MONTH);
+                            c.set(Calendar.DAY_OF_MONTH, Math.min(d, maxD));
+                            res.dueDate = DateUtils.toDateStr(c);
+                            applyMask(mask, rs, re);
+                            res.highlights.add(new HighlightSpan(rs, re, "schedule"));
                         }
                     }
                 }
 
-                // 5h. Time extraction (14h30, 14:30, 9h, as 18 horas, meio-dia, meia-noite)
+                // 5h. Time extraction (14h30, 14:30, 9h, as 18 horas, as 10 e meia, as 10 e 20, meio-dia e meia, em ponto)
+                int parsedHour = -1;
+                int parsedMin = -1;
+                int timeSpanEndNorm = -1;
                 if (res.dueTime == null) {
-                    m = Pattern.compile("\\b(?:para\\s+as\\s+|pra\\s+as\\s+|as\\s+)?(\\d{1,2})(?:h(\\d{2})?|:(\\d{2}))(?:\\s*(?:hrs?|horas?))?\\b").matcher(clean);
+                    m = Pattern.compile("\\b(?:(?:as|para\\s+as|pra\\s+as|ao)\\s+)?(?:(\\d{1,2})\\s*(?:h|:)\\s*(\\d{2})?(?:\\s*(?:hrs?|hs|horas?))?|(\\d{1,2})\\s+horas?(?:\\s+(?:e\\s+(\\d{1,2})(?:\\s+minutos?)?|em\\s+ponto))?|(\\d{1,2})\\s+e\\s+(meia)|(meio-dia|meio\\s+dia|meia-noite|meia\\s+noite)(?:\\s+e\\s+(meia))?)\\b").matcher(clean);
                     while (m.find()) {
                         int rs = toRawStart(nt, m.start(), rawLen);
                         int re = toRawEnd(nt, m.end(), rawLen);
                         if (isMasked(mask, rs, re)) continue;
-                        Integer h = parsePtHour(m.group(1));
-                        Integer min = m.group(2) != null ? parsePtMin(m.group(2)) : (m.group(3) != null ? parsePtMin(m.group(3)) : 0);
-                        if (h != null && min != null) {
-                            res.dueTime = DateUtils.pad2(h) + ":" + DateUtils.pad2(min);
-                            schedRawRanges.add(new int[]{rs, re});
+                        if (m.group(7) != null) {
+                            parsedHour = m.group(7).contains("noite") ? 0 : 12;
+                            parsedMin = m.group(8) != null ? 30 : 0;
+                        } else if (m.group(5) != null) {
+                            Integer h = parsePtHour(m.group(5));
+                            parsedHour = h != null ? h : -1;
+                            parsedMin = 30;
+                        } else if (m.group(1) != null) {
+                            Integer h = parsePtHour(m.group(1));
+                            Integer min = m.group(2) != null ? parsePtMin(m.group(2)) : 0;
+                            parsedHour = h != null && min != null ? h : -1;
+                            parsedMin = min != null ? min : -1;
+                        } else if (m.group(3) != null) {
+                            Integer h = parsePtHour(m.group(3));
+                            Integer min = m.group(4) != null ? parsePtMin(m.group(4)) : 0;
+                            parsedHour = h != null && min != null ? h : -1;
+                            parsedMin = min != null ? min : -1;
+                        }
+                        if (parsedHour >= 0 && parsedHour <= 23 && parsedMin >= 0 && parsedMin <= 59) {
+                            timeSpanEndNorm = m.end();
+                            applyMask(mask, rs, re);
+                            res.highlights.add(new HighlightSpan(rs, re, "schedule"));
+                            break;
+                        } else {
+                            parsedHour = -1;
+                            parsedMin = -1;
+                        }
+                    }
+                } else {
+                    parsedHour = Integer.parseInt(res.dueTime.substring(0, 2));
+                    parsedMin = Integer.parseInt(res.dueTime.substring(3, 5));
+                }
+
+                if (parsedHour < 0) {
+                    m = Pattern.compile("\\b(?:as|para\\s+as|pra\\s+as)\\s+(\\d{1,2})\\s+e\\s+(\\d{2})\\b").matcher(clean);
+                    if (m.find()) {
+                        int rs = toRawStart(nt, m.start(), rawLen);
+                        int re = toRawEnd(nt, m.end(), rawLen);
+                        if (!isMasked(mask, rs, re)) {
+                            Integer h = parsePtHour(m.group(1));
+                            Integer min = parsePtMin(m.group(2));
+                            if (h != null && min != null) {
+                                parsedHour = h;
+                                parsedMin = min;
+                                timeSpanEndNorm = m.end();
+                                applyMask(mask, rs, re);
+                                res.highlights.add(new HighlightSpan(rs, re, "schedule"));
+                            }
+                        }
+                    }
+                }
+
+                // Time-of-day modifier ("da manha", "no almoco", "fim da tarde", "fim da noite", "cedo")
+                Matcher pm = Pattern.compile("\\b(?:(?:(da|de|pela|a|na\\s+hora\\s+do|no\\s+fim\\s+da|no\\s+final\\s+da|fim\\s+da|final\\s+da|no)\\s+)(manha|tarde|noite|madrugada|almoco)|(cedo|bem\\s+cedo))\\b").matcher(clean);
+                while (pm.find()) {
+                    int rs = toRawStart(nt, pm.start(), rawLen);
+                    int re = toRawEnd(nt, pm.end(), rawLen);
+                    if (isMasked(mask, rs, re)) continue;
+                    if (pm.group(3) != null) {
+                        if (parsedHour < 0 && (res.dueDate != null || res.recurrence != null)) {
+                            parsedHour = 8; parsedMin = 0;
+                            applyMask(mask, rs, re);
+                            res.highlights.add(new HighlightSpan(rs, re, "schedule"));
                             break;
                         }
+                        continue;
+                    }
+                    String prep = pm.group(1) != null ? pm.group(1) : "";
+                    String per = pm.group(2);
+                    boolean closeAfterTime = timeSpanEndNorm >= 0 && pm.start() >= timeSpanEndNorm && pm.start() <= timeSpanEndNorm + 4;
+                    if (parsedHour >= 0 && closeAfterTime) {
+                        if (("tarde".equals(per) || "noite".equals(per)) && parsedHour >= 1 && parsedHour <= 11) parsedHour += 12;
+                        else if ("madrugada".equals(per) && parsedHour == 12) parsedHour = 0;
+                        applyMask(mask, rs, re);
+                        res.highlights.add(new HighlightSpan(rs, re, "schedule"));
+                        break;
+                    } else if (parsedHour < 0) {
+                        if ("almoco".equals(per)) { parsedHour = 12; parsedMin = 0; }
+                        else if ("tarde".equals(per) && (prep.contains("fim") || prep.contains("final"))) { parsedHour = 17; parsedMin = 0; }
+                        else if ("noite".equals(per) && (prep.contains("fim") || prep.contains("final"))) { parsedHour = 22; parsedMin = 0; }
+                        else if ("manha".equals(per)) { parsedHour = 9; parsedMin = 0; }
+                        else if ("tarde".equals(per)) { parsedHour = 14; parsedMin = 0; }
+                        else if ("noite".equals(per)) { parsedHour = 19; parsedMin = 0; }
+                        else { parsedHour = 6; parsedMin = 0; }
+                        applyMask(mask, rs, re);
+                        res.highlights.add(new HighlightSpan(rs, re, "schedule"));
+                        break;
                     }
                 }
 
-                if (res.dueTime == null) {
-                    m = Pattern.compile("\\b(?:as\\s+|para\\s+as\\s+)?(\\d{1,2})\\s+horas?(?:\\s+e\\s+(\\d{1,2})(?:\\s+minutos?)?)?\\b").matcher(clean);
-                    if (m.find() && !isMasked(mask, toRawStart(nt, m.start(), rawLen), toRawEnd(nt, m.end(), rawLen))) {
-                        Integer h = parsePtHour(m.group(1));
-                        Integer min = m.group(2) != null ? parsePtMin(m.group(2)) : 0;
-                        if (h != null && min != null) {
-                            res.dueTime = DateUtils.pad2(h) + ":" + DateUtils.pad2(min);
-                            schedRawRanges.add(new int[]{toRawStart(nt, m.start(), rawLen), toRawEnd(nt, m.end(), rawLen)});
-                        }
-                    }
-                }
-
-                if (res.dueTime == null) {
-                    m = Pattern.compile("\\b(?:ao\\s+|a\\s+)?(meio[ -]?dia|meia[ -]?noite)\\b").matcher(clean);
-                    if (m.find() && !isMasked(mask, toRawStart(nt, m.start(), rawLen), toRawEnd(nt, m.end(), rawLen))) {
-                        res.dueTime = m.group(1).contains("dia") ? "12:00" : "00:00";
-                        schedRawRanges.add(new int[]{toRawStart(nt, m.start(), rawLen), toRawEnd(nt, m.end(), rawLen)});
-                    }
-                }
-
-                // Time-of-day modifier ("da manha", "da tarde", "da noite")
-                m = Pattern.compile("\\b(?:d[ae]|a|pela)\\s+(manha|tarde|noite)\\b").matcher(clean);
-                if (m.find() && !isMasked(mask, toRawStart(nt, m.start(), rawLen), toRawEnd(nt, m.end(), rawLen))) {
-                    String period = m.group(1);
-                    if (res.dueTime != null) {
-                        int h = Integer.parseInt(res.dueTime.substring(0, 2));
-                        if (("tarde".equals(period) || "noite".equals(period)) && h >= 1 && h <= 11) {
-                            res.dueTime = DateUtils.pad2(h + 12) + res.dueTime.substring(2);
-                            schedRawRanges.add(new int[]{toRawStart(nt, m.start(), rawLen), toRawEnd(nt, m.end(), rawLen)});
-                        } else if ("manha".equals(period)) {
-                            schedRawRanges.add(new int[]{toRawStart(nt, m.start(), rawLen), toRawEnd(nt, m.end(), rawLen)});
-                        }
-                    } else if (res.dueDate != null) {
-                        res.dueTime = "manha".equals(period) ? "09:00" : "tarde".equals(period) ? "14:00" : "19:00";
-                        schedRawRanges.add(new int[]{toRawStart(nt, m.start(), rawLen), toRawEnd(nt, m.end(), rawLen)});
-                    }
+                if (parsedHour >= 0) {
+                    res.dueTime = DateUtils.pad2(parsedHour) + ":" + DateUtils.pad2(parsedMin);
                 }
 
                 if (res.dueTime != null && res.dueDate == null) {
@@ -2172,33 +2927,15 @@ public final class Tarefas {
 
                 if (res.dueDate != null || res.dueTime != null || res.recurrence != null) {
                     res.hasSchedule = true;
-                    for (int[] rng : holidayRawRanges) {
-                        int rs = Math.max(0, rng[0]);
-                        int re = Math.min(rawLen, rng[1]);
-                        if (re > rs && !isMasked(mask, rs, re)) {
-                            res.highlights.add(new HighlightSpan(rs, re, "holiday"));
-                            applyMask(mask, rs, re);
-                        }
-                    }
-                    for (int[] rng : schedRawRanges) {
-                        int rs = Math.max(0, rng[0]);
-                        int re = Math.min(rawLen, rng[1]);
-                        if (re > rs && !isMasked(mask, rs, re)) {
-                            res.highlights.add(new HighlightSpan(rs, re, "schedule"));
-                            applyMask(mask, rs, re);
-                        }
-                    }
                 }
             }
 
-            // Build cleanTitle from unmasked characters
+            // Build cleanTitle keeping schedule/holiday/exception phrases (stripping only metadata tokens & steps)
             StringBuilder titleBuilder = new StringBuilder();
             for (int i = 0; i < rawLen; i++) {
-                titleBuilder.append(mask[i] ? ' ' : input.charAt(i));
+                titleBuilder.append(metaMask[i] ? ' ' : input.charAt(i));
             }
             String cleaned = titleBuilder.toString().replaceAll("\\s{2,}", " ").trim();
-            cleaned = cleaned.replaceAll("^(?:para|pra|em|as|às|no|na|,|-|:)+\\s+", "");
-            cleaned = cleaned.replaceAll("\\s+(?:para|pra|em|as|às|no|na|,|-|:)+$", "");
             cleaned = cleaned.replaceAll("^[\\s,;:-]+|[\\s,;:-]+$", "").trim();
             res.cleanTitle = cleaned;
 
@@ -2452,6 +3189,7 @@ public final class Tarefas {
         final List<TaskItem> tasks = new ArrayList<>();
         final List<TagItem> tags = new ArrayList<>();
         String themeMode = "auto";
+        String themeName = "monokai_pro";
         boolean notificationsEnabled = false;
         boolean welcomeSeen = false;
         long lastOverdueNotifyAt = 0L;
@@ -2472,6 +3210,7 @@ public final class Tarefas {
             synchronized (DATA_LOCK) {
                 SharedPreferences prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
                 themeMode = prefs.getString("theme_mode", "auto");
+                themeName = ThemePalette.normalizeThemeId(prefs.getString("theme_name", "monokai_pro"));
                 notificationsEnabled = prefs.getBoolean("notifications_enabled", false);
                 welcomeSeen = prefs.getBoolean("welcome_seen", false);
                 lastOverdueNotifyAt = prefs.getLong("last_overdue_at", 0L);
@@ -2601,6 +3340,7 @@ public final class Tarefas {
                 SharedPreferences prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
                 prefs.edit()
                     .putString("theme_mode", themeMode)
+                    .putString("theme_name", themeName)
                     .putBoolean("notifications_enabled", notificationsEnabled)
                     .putBoolean("welcome_seen", welcomeSeen)
                     .putLong("last_overdue_at", lastOverdueNotifyAt)
@@ -2615,6 +3355,14 @@ public final class Tarefas {
         void setThemeMode(Context ctx, String mode) {
             synchronized (DATA_LOCK) {
                 themeMode = mode;
+            }
+            savePrefs(ctx);
+            WidgetHelper.updateAllWidgets(ctx);
+        }
+
+        void setThemeName(Context ctx, String name) {
+            synchronized (DATA_LOCK) {
+                themeName = ThemePalette.normalizeThemeId(name);
             }
             savePrefs(ctx);
             WidgetHelper.updateAllWidgets(ctx);
@@ -3325,7 +4073,7 @@ public final class Tarefas {
                 c.set(Calendar.SECOND, 0);
                 long trigger = Math.max(nowMs + 1500L, c.getTimeInMillis());
                 int reqCode = (t.id + "|" + t.dueDate + "|" + t.dueTime).hashCode();
-                PendingIntent pi = duePendingIntent(ctx, t.id, t.title, t.dueTime, reqCode, PendingIntent.FLAG_UPDATE_CURRENT);
+                PendingIntent pi = duePendingIntent(ctx, t.id, DateUtils.formatDynamicTitle(t, c), t.dueTime, reqCode, PendingIntent.FLAG_UPDATE_CURRENT);
                 scheduleWakeup(am, trigger, pi);
             }
 
@@ -3406,7 +4154,7 @@ public final class Tarefas {
                     ? new Notification.Builder(context, CHANNEL_DUE_ID)
                     : new Notification.Builder(context);
                 nb.setSmallIcon(R.drawable.ic_notification)
-                    .setContentTitle(t.title)
+                    .setContentTitle(DateUtils.formatDynamicTitle(t, Calendar.getInstance()))
                     .setContentText(subtitle)
                     .setAutoCancel(true)
                     .setColor(0xFFFFD866)
@@ -3433,13 +4181,14 @@ public final class Tarefas {
                         String title = overdue.size() == 1
                             ? "1 tarefa atrasada"
                             : overdue.size() + " tarefas atrasadas";
+                        String firstTitle = DateUtils.formatDynamicTitle(overdue.get(0), now);
                         String body;
                         if (overdue.size() == 1) {
                             body = totalOcc > 1
-                                ? overdue.get(0).title + " (" + totalOcc + "x)"
-                                : overdue.get(0).title;
+                                ? firstTitle + " (" + totalOcc + "x)"
+                                : firstTitle;
                         } else {
-                            body = overdue.get(0).title + " e mais " + (overdue.size() - 1)
+                            body = firstTitle + " e mais " + (overdue.size() - 1)
                                 + (totalOcc > overdue.size() ? " (" + totalOcc + " ocorrências)" : "");
                         }
 
@@ -3495,7 +4244,7 @@ public final class Tarefas {
         static void updateCategoryWidgets(Context ctx, AppWidgetManager awm, int[] appWidgetIds, String category) {
             if (ctx == null || awm == null || appWidgetIds == null || appWidgetIds.length == 0) return;
             TaskStore store = TaskStore.get(ctx);
-            ThemePalette pal = ThemePalette.resolve(ctx, store.themeMode);
+            ThemePalette pal = ThemePalette.resolve(ctx, store.themeMode, store.themeName);
             List<TaskItem> items = store.getTasksForCategory(category, null);
             DailyProgress dp = store.getDailyProgress();
             Calendar now = Calendar.getInstance();
@@ -3681,7 +4430,7 @@ public final class Tarefas {
             long token = Binder.clearCallingIdentity();
             try {
                 TaskStore store = TaskStore.get(ctx);
-                pal = ThemePalette.resolve(ctx, store.themeMode);
+                pal = ThemePalette.resolve(ctx, store.themeMode, store.themeName);
                 items = store.getTasksForCategory(category, null);
             } finally {
                 Binder.restoreCallingIdentity(token);
@@ -3704,7 +4453,7 @@ public final class Tarefas {
                 return new RemoteViews(ctx.getPackageName(), R.layout.widget_task_item);
             }
             TaskStore store = TaskStore.get(ctx);
-            if (pal == null) pal = ThemePalette.resolve(ctx, store.themeMode);
+            if (pal == null) pal = ThemePalette.resolve(ctx, store.themeMode, store.themeName);
             TaskItem t = items.get(position);
             Calendar now = Calendar.getInstance();
             String todayStr = DateUtils.toDateStr(now);
@@ -3719,7 +4468,7 @@ public final class Tarefas {
             row.setInt(R.id.widget_item_prio_bar, "setColorFilter", prioColor);
             row.setInt(R.id.widget_item_check_icon, "setColorFilter", prioColor);
 
-            row.setTextViewText(R.id.widget_item_title, t.title);
+            row.setTextViewText(R.id.widget_item_title, DateUtils.formatDynamicTitle(t, now));
             row.setTextColor(R.id.widget_item_title, pal.textPrimary);
 
             SpannableStringBuilder meta = new SpannableStringBuilder();
@@ -5672,7 +6421,7 @@ public final class Tarefas {
                 row.setBackground(UiHelper.makeRipple(pal.monoOrangeSoft, pal.monoOrangeBorder, UiHelper.dp(ctx, 1), UiHelper.dp(ctx, 14), pal));
 
                 TextView t1 = new TextView(ctx);
-                t1.setText(cm.task.title);
+                t1.setText(DateUtils.formatDynamicTitle(cm.task, Calendar.getInstance()));
                 t1.setTextColor(pal.textPrimary);
                 t1.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
                 t1.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
@@ -5915,6 +6664,30 @@ public final class Tarefas {
         private TaskStore store;
         private ThemePalette pal;
         private final Handler mainHandler = new Handler(Looper.getMainLooper());
+        private static final class TitleBinding {
+            final TextView view;
+            final TaskItem task;
+            TitleBinding(TextView view, TaskItem task) {
+                this.view = view;
+                this.task = task;
+            }
+        }
+        private final List<TitleBinding> titleBindings = new ArrayList<>();
+        private final Runnable dynamicTitleTicker = new Runnable() {
+            @Override
+            public void run() {
+                Calendar now = Calendar.getInstance();
+                for (int i = titleBindings.size() - 1; i >= 0; i--) {
+                    TitleBinding tb = titleBindings.get(i);
+                    if (!tb.view.isAttachedToWindow()) continue;
+                    String next = DateUtils.formatDynamicTitle(tb.task, now);
+                    if (!next.contentEquals(tb.view.getText())) {
+                        tb.view.setText(next);
+                    }
+                }
+                mainHandler.postDelayed(this, 30_000L);
+            }
+        };
 
         // Navigation & UI state
         private String activeCategory = "today";
@@ -5991,6 +6764,7 @@ public final class Tarefas {
         private TaskItem detailDraftModel = null;
 
         private Boolean lastBuiltLightMode = null;
+        private String lastBuiltPaletteId = null;
 
         private static final class Api30Helper {
             static void setDecorFitsSystemWindows(Window win, boolean fit) {
@@ -6050,7 +6824,7 @@ public final class Tarefas {
             calMonth0 = now.get(Calendar.MONTH);
             calSelectedDate = DateUtils.toDateStr(now);
 
-            pal = ThemePalette.resolve(this, store.themeMode);
+            pal = ThemePalette.resolve(this, store.themeMode, store.themeName);
             initPredictiveBack();
             buildShell();
             setupEdgeToEdge();
@@ -6105,6 +6879,14 @@ public final class Tarefas {
             NotificationScheduler.rescheduleAll(this);
             WidgetHelper.updateAllWidgets(this);
             refreshThemeAndRender();
+            mainHandler.removeCallbacks(dynamicTitleTicker);
+            mainHandler.postDelayed(dynamicTitleTicker, 30_000L);
+        }
+
+        @Override
+        protected void onPause() {
+            mainHandler.removeCallbacks(dynamicTitleTicker);
+            super.onPause();
         }
 
         @Override
@@ -6182,8 +6964,8 @@ public final class Tarefas {
         }
 
         private void refreshThemeAndRender() {
-            ThemePalette nextPal = ThemePalette.resolve(this, store.themeMode);
-            boolean needRebuild = lastBuiltLightMode == null || lastBuiltLightMode != nextPal.isLight || rootContainer == null;
+            ThemePalette nextPal = ThemePalette.resolve(this, store.themeMode, store.themeName);
+            boolean needRebuild = lastBuiltLightMode == null || lastBuiltLightMode != nextPal.isLight || !nextPal.id.equals(lastBuiltPaletteId) || rootContainer == null;
             pal = nextPal;
             applySystemBarAppearance();
             if (needRebuild) {
@@ -6219,6 +7001,7 @@ public final class Tarefas {
             }
 
             lastBuiltLightMode = pal.isLight;
+            lastBuiltPaletteId = pal.id;
             String preservedDraftText = composerInput != null ? composerInput.getText().toString() : "";
             rootContainer.removeAllViews();
             rootContainer.setBackgroundColor(pal.bgCanvas);
@@ -7210,6 +7993,7 @@ public final class Tarefas {
             composerDock.setVisibility(showComposer ? View.VISIBLE : View.GONE);
             applyInsetsToLayout();
 
+            titleBindings.clear();
             contentHost.removeAllViews();
             if ("calendar".equals(activeCategory)) {
                 renderCalendarView();
@@ -7249,7 +8033,7 @@ public final class Tarefas {
                 case "tags": title = "Gerenciar tags"; break;
                 case "changelog":
                     title = "Changelog";
-                    sub = "Versão 4.1.0";
+                    sub = "Versão 4.3.0";
                     break;
                 default: title = "Tarefas"; break;
             }
@@ -7608,11 +8392,12 @@ public final class Tarefas {
             bodyCol.setOrientation(LinearLayout.VERTICAL);
 
             TextView titleTv = new TextView(this);
-            titleTv.setText(task.title);
+            titleTv.setText(DateUtils.formatDynamicTitle(task, now));
             titleTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
             titleTv.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
             titleTv.setTextColor(task.completed ? pal.textMuted : pal.textPrimary);
             if (task.completed) titleTv.setPaintFlags(titleTv.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG);
+            titleBindings.add(new TitleBinding(titleTv, task));
             bodyCol.addView(titleTv);
 
             if (task.details != null && !task.details.trim().isEmpty()) {
@@ -8366,7 +9151,15 @@ public final class Tarefas {
             contentHost.addView(sv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
             // 1. Aparência
-            LinearLayout themeCard = makeSettingsCard("APARÊNCIA", "Tema Monokai Pro sincronizado com o sistema ou fixo.");
+            ThemeMeta activeMeta = ThemePalette.getMeta(store.themeName);
+            String effMode = ThemePalette.resolveEffectiveMode(store.themeMode, activeMeta.id);
+            boolean canAuto = activeMeta.supportsLight && activeMeta.supportsDark;
+            String themeDesc = canAuto
+                ? "Tema " + activeMeta.label + " sincronizado com o sistema ou fixo."
+                : (activeMeta.supportsLight
+                    ? "Tema " + activeMeta.label + " disponível apenas no modo claro."
+                    : "Tema " + activeMeta.label + " disponível apenas no modo escuro.");
+            LinearLayout themeCard = makeSettingsCard("APARÊNCIA", themeDesc);
             LinearLayout themeSeg = new LinearLayout(this);
             themeSeg.setOrientation(LinearLayout.HORIZONTAL);
             String[][] themes = {
@@ -8374,23 +9167,29 @@ public final class Tarefas {
                 {"light", "Claro", "sun"},
                 {"dark", "Escuro", "moon"}
             };
+            boolean[] modeEnabled = { canAuto, activeMeta.supportsLight, activeMeta.supportsDark };
             for (int i = 0; i < themes.length; i++) {
                 String mode = themes[i][0];
                 String lbl = themes[i][1];
                 String ic = themes[i][2];
-                boolean active = mode.equals(store.themeMode);
+                boolean enabled = modeEnabled[i];
+                boolean active = enabled && mode.equals(effMode);
                 int fg = active ? pal.accentBtnFg : pal.textSecondary;
                 LinearLayout tile = new LinearLayout(this);
                 tile.setOrientation(LinearLayout.VERTICAL);
                 tile.setGravity(Gravity.CENTER);
                 tile.setPadding(UiHelper.dp(this, 6), UiHelper.dp(this, 12), UiHelper.dp(this, 6), UiHelper.dp(this, 12));
-                tile.setBackground(UiHelper.makeRipple(
-                    active ? pal.accentBtnBg : pal.bgInput,
-                    active ? Color.TRANSPARENT : pal.borderSubtle,
-                    active ? 0 : UiHelper.dp(this, 1),
-                    UiHelper.dp(this, 16), pal));
-                tile.setClickable(true);
-                tile.setFocusable(true);
+                tile.setBackground(enabled
+                    ? UiHelper.makeRipple(
+                        active ? pal.accentBtnBg : pal.bgInput,
+                        active ? Color.TRANSPARENT : pal.borderSubtle,
+                        active ? 0 : UiHelper.dp(this, 1),
+                        UiHelper.dp(this, 16), pal)
+                    : UiHelper.makeBox(pal.bgInput, pal.borderSubtle, UiHelper.dp(this, 1), UiHelper.dp(this, 16)));
+                tile.setEnabled(enabled);
+                tile.setClickable(enabled);
+                tile.setFocusable(enabled);
+                tile.setAlpha(enabled ? 1f : 0.36f);
 
                 VectorIconView iconView = new VectorIconView(this, ic, fg);
                 LinearLayout.LayoutParams ivLp = new LinearLayout.LayoutParams(UiHelper.dp(this, 18), UiHelper.dp(this, 18));
@@ -8408,17 +9207,99 @@ public final class Tarefas {
                 lTv.setMaxLines(1);
                 tile.addView(lTv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-                tile.setOnClickListener(v -> {
-                    UiHelper.animatePress(v);
-                    store.setThemeMode(this, mode);
-                    refreshThemeAndRender();
-                });
+                if (enabled) {
+                    tile.setOnClickListener(v -> {
+                        UiHelper.animatePress(v);
+                        store.setThemeMode(this, mode);
+                        refreshThemeAndRender();
+                    });
+                }
 
                 LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
                 if (i < themes.length - 1) plp.setMarginEnd(UiHelper.dp(this, 8));
                 themeSeg.addView(tile, plp);
             }
             themeCard.addView(themeSeg);
+
+            TextView palLbl = new TextView(this);
+            palLbl.setText("TEMA");
+            palLbl.setTextColor(pal.textMuted);
+            palLbl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+            palLbl.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+            palLbl.setLetterSpacing(0.08f);
+            LinearLayout.LayoutParams palLblLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            palLblLp.topMargin = UiHelper.dp(this, 14);
+            palLblLp.bottomMargin = UiHelper.dp(this, 8);
+            themeCard.addView(palLbl, palLblLp);
+
+            int cols = 3;
+            for (int r = 0; r < ThemePalette.THEMES.length; r += cols) {
+                LinearLayout pRow = new LinearLayout(this);
+                pRow.setOrientation(LinearLayout.HORIZONTAL);
+                for (int c = 0; c < cols; c++) {
+                    int idx = r + c;
+                    LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                    if (c < cols - 1) clp.setMarginEnd(UiHelper.dp(this, 8));
+                    if (idx >= ThemePalette.THEMES.length) {
+                        View spacer = new View(this);
+                        pRow.addView(spacer, clp);
+                        continue;
+                    }
+                    ThemeMeta opt = ThemePalette.THEMES[idx];
+                    boolean pActive = activeMeta.id.equals(opt.id);
+                    int pFg = pActive ? pal.accentBtnFg : pal.textSecondary;
+                    LinearLayout pTile = new LinearLayout(this);
+                    pTile.setOrientation(LinearLayout.VERTICAL);
+                    pTile.setGravity(Gravity.CENTER);
+                    pTile.setPadding(UiHelper.dp(this, 6), UiHelper.dp(this, 10), UiHelper.dp(this, 6), UiHelper.dp(this, 10));
+                    pTile.setBackground(UiHelper.makeRipple(
+                        pActive ? pal.accentBtnBg : pal.bgInput,
+                        pActive ? Color.TRANSPARENT : pal.borderSubtle,
+                        pActive ? 0 : UiHelper.dp(this, 1),
+                        UiHelper.dp(this, 14), pal));
+                    pTile.setClickable(true);
+                    pTile.setFocusable(true);
+
+                    LinearLayout swRow = new LinearLayout(this);
+                    swRow.setOrientation(LinearLayout.HORIZONTAL);
+                    swRow.setGravity(Gravity.CENTER);
+                    for (int s = 0; s < opt.swatches.length; s++) {
+                        View dot = new View(this);
+                        GradientDrawable gd = new GradientDrawable();
+                        gd.setShape(GradientDrawable.OVAL);
+                        gd.setColor(opt.swatches[s]);
+                        gd.setStroke(UiHelper.dp(this, 1), pActive ? 0x47000000 : 0x33FFFFFF);
+                        dot.setBackground(gd);
+                        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(UiHelper.dp(this, 11), UiHelper.dp(this, 11));
+                        if (s < opt.swatches.length - 1) dlp.setMarginEnd(UiHelper.dp(this, 3));
+                        swRow.addView(dot, dlp);
+                    }
+                    LinearLayout.LayoutParams swLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                    swLp.bottomMargin = UiHelper.dp(this, 6);
+                    pTile.addView(swRow, swLp);
+
+                    TextView nmTv = new TextView(this);
+                    nmTv.setText(opt.label);
+                    nmTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+                    nmTv.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+                    nmTv.setTextColor(pFg);
+                    nmTv.setGravity(Gravity.CENTER);
+                    nmTv.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);
+                    nmTv.setMaxLines(1);
+                    nmTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                    pTile.addView(nmTv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+                    pTile.setOnClickListener(v -> {
+                        UiHelper.animatePress(v);
+                        store.setThemeName(this, opt.id);
+                        refreshThemeAndRender();
+                    });
+                    pRow.addView(pTile, clp);
+                }
+                LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                if (r + cols < ThemePalette.THEMES.length) rlp.bottomMargin = UiHelper.dp(this, 8);
+                themeCard.addView(pRow, rlp);
+            }
             addSettingsCardMargin(col, themeCard);
 
             // 2. Notificações
@@ -8497,7 +9378,7 @@ public final class Tarefas {
             addSettingsCardMargin(col, dataCard);
 
             // 5. Ajuda & Sobre
-            LinearLayout aboutCard = makeSettingsCard("SOBRE E GUIA", "App de tarefas com linguagem natural · Versão 4.1.0");
+            LinearLayout aboutCard = makeSettingsCard("SOBRE E GUIA", "App de tarefas com linguagem natural · Versão 4.3.0");
             LinearLayout guideBtn = UiHelper.makeChipButton(this, pal, "sparkles", "Abrir guia rápido",
                 pal.bgInput, pal.textPrimary, pal.borderSubtle, () -> ModalDialogs.showWelcomeDialog(this, pal, null));
             guideBtn.setGravity(Gravity.CENTER);
@@ -8539,6 +9420,23 @@ public final class Tarefas {
 
         private static final String CHANGELOG_MD =
             "# Changelog\n\n"
+            + "## 4.3.0 - 2027-01-02 - 05:54: 3 mudanças\n"
+            + "- Adicionado seletor de tema em **Configurações → Aparência** com 9 paletas completas (Android e Web)\n"
+            + "  - Temas com claro e escuro: **Monokai Pro** (padrão), **Tokyo Night**, **Modus**, **Everforest** e **Gruvbox**\n"
+            + "  - Temas apenas escuros: **Nord Theme**, **Srcery** e **Gotham**\n"
+            + "  - Tema apenas claro: **Sakura**\n"
+            + "- Botões de modo (**Automático**, **Claro** e **Escuro**) agora são desativados automaticamente conforme a disponibilidade do tema selecionado\n"
+            + "- Atualização sincronizada da versão para `4.3.0`\n\n"
+            + "## 4.2.0 - 2027-01-02 - 05:48: 3 mudanças\n"
+            + "- Expressões de agendamento agora permanecem no título da tarefa e são atualizadas automaticamente com o passar do tempo em Android e Web\n"
+            + "  - Exemplos por dias: `daqui 5 dias` → `daqui 3 dias` → `amanhã` → `hoje` → `ontem` → `há X dias`\n"
+            + "  - Exemplos por horas/minutos: `daqui 3 horas` → `daqui 1 hora` → `daqui 30 minutos` → `agora` → `há X min`\n"
+            + "  - Atualização ao vivo a cada 30 segundos em títulos visíveis, além de widgets, notificações e alertas de conflito\n"
+            + "- Ampliação das variantes de frases em linguagem natural (Android e Web)\n"
+            + "  - Novos offsets e números por extenso (`daqui 5 dias`, `em 20 dias`, `dentro de 2 horas`, `daqui meia hora`, `daqui uma hora e meia`, `daqui a pouco`, `logo mais`, `mais tarde`, `quinzena`, `bimestre`, `trimestre`, `semestre`)\n"
+            + "  - Novos atalhos de data/hora (`esta noite`, `hoje cedo`, `amanhã cedo`, `próxima semana`, `meio da semana/mês/ano`, `último/primeiro dia do mês/ano`, `DD-MM-YYYY`, `YYYY-MM-DD`, `às 10 e meia`, `meio-dia e meia`, `no almoço`, `fim da tarde`)\n"
+            + "  - Novas recorrências e exceções (`dia sim dia não`, `semana sim semana não`, `de N em N dias`, `de segunda a sábado`, `todo fds`, `dia X de todo mês`, `com exceção de`, `a não ser`, `festa junina`, `7 de setembro`)\n"
+            + "- Atualização sincronizada da versão para `4.2.0`\n\n"
             + "## 4.1.0 - 2027-01-02 - 04:59: 4 mudanças\n"
             + "- Tarefas recorrentes atrasadas agora coexistem com a ocorrência prevista de hoje em Hoje, Agendadas, Widgets e Calendário\n"
             + "  - Correção no avanço de recorrência Web (`nextOccurrenceDate`) para não pular o dia de hoje ao concluir uma tarefa atrasada\n"
@@ -8696,7 +9594,7 @@ public final class Tarefas {
                     hdrRow.addView(h1, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
                     TextView verPill = new TextView(this);
-                    String topVer = "v4.1.0";
+                    String topVer = "v4.3.0";
                     for (String l : lines) {
                         if (l.trim().startsWith("## ")) {
                             String s = l.trim().substring(3).trim();

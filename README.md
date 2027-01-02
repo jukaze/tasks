@@ -1,15 +1,16 @@
 # Tarefas
 
-Aplicativo de gerenciamento de tarefas com tema **Monokai Pro** (escuro, claro e automático), agendamento em linguagem natural e sincronia visual e funcional entre **Android nativo (Java puro)** e **Web (arquivo único `index.html`)**.
+Aplicativo de gerenciamento de tarefas com **9 temas** (incluindo **Monokai Pro** como padrão), agendamento em linguagem natural e sincronia visual e funcional entre **Android nativo (Java puro)** e **Web (arquivo único `index.html`)**.
 
-**Versão atual:** `4.1.0` · **Android:** API 26–35 (Java 17 puro, sem Gradle/Kotlin/WebView) · **Web:** HTML, CSS e JavaScript puros com IndexedDB
+**Versão atual:** `4.3.0` · **Android:** API 26–35 (Java 17 puro, sem Gradle/Kotlin/WebView) · **Web:** HTML, CSS e JavaScript puros com IndexedDB
 
 ---
 
 ## Recursos
 
 - **Linguagem natural na criação de tarefas**
-  - Reconhecimento automático de datas, horários, recorrência, exceções (`menos nos feriados`, `exceto sexta`), feriados nacionais e datas festivas (`no reveillon`, `no natal`), prioridades (`:1`, `:2`, `:3`) e `#tags`
+  - Reconhecimento automático de datas, horários, recorrência, exceções (`menos nos feriados`, `exceto sexta`), feriados nacionais e datas festivas (`no reveillon`, `no natal`, `festa junina`, `7 de setembro`), prioridades (`:1`, `:2`, `:3`) e `#tags`
+  - Expressões temporais permanecem no título e se atualizam automaticamente com o tempo (`daqui 5 dias` → `amanhã` → `hoje`, `daqui 3 horas` → `agora`)
   - Detecção de conflitos de horário e suporte a rascunhos
 - **Visões organizadas**
   - **Hoje**, **Agendadas**, **Calendário**, **Rascunhos**, **Recorrentes**, **Concluídas** e **Lixeira** (retenção de 30 dias)
@@ -23,7 +24,7 @@ Aplicativo de gerenciamento de tarefas com tema **Monokai Pro** (escuro, claro e
   - **Tarefas · Agendadas** com próximas tarefas, datas e atrasos
   - Conclusão direta pelo widget e abertura instantânea da tarefa no app
 - **Interface 100% feita do zero**
-  - Tema Monokai Pro com seleção entre **Automático**, **Claro** e **Escuro** em Configurações
+  - 9 temas em Configurações (**Monokai Pro**, **Nord Theme**, **Tokyo Night**, **Modus**, **Everforest**, **Gruvbox**, **Srcery**, **Gotham** e **Sakura**), desativando automaticamente **Automático**, **Claro** ou **Escuro** conforme a disponibilidade do tema
   - Modais, dropdowns, seletores, toasts, animações rápidas e página dedicada para **Gerenciar tags**
   - Cartões com deslize horizontal, etapas expansíveis, menu por botão direito / toque longo e busca global
 - **Backup e portabilidade**
@@ -124,7 +125,7 @@ A documentação completa está em [`wiki/`](wiki/Home.md):
 O workflow [`.github/workflows/build-and-deploy.yml`](.github/workflows/build-and-deploy.yml) é executado automaticamente em:
 
 - Push para `main` ou `master`
-- Push de tags no formato `v*` (ex.: `v4.1.0`)
+- Push de tags no formato `v*` (ex.: `v4.3.0`)
 - Execução manual (**Actions → Build APK, Release & GitHub Pages → Run workflow**)
 
 O que ele faz:

@@ -1,5 +1,24 @@
 # Changelog
 
+## 4.3.0 - 2027-01-02 - 05:54: 3 mudanças
+- Adicionado seletor de tema em **Configurações → Aparência** com 9 paletas completas (Android e Web)
+  - Temas com claro e escuro: **Monokai Pro** (padrão), **Tokyo Night**, **Modus**, **Everforest** e **Gruvbox**
+  - Temas apenas escuros: **Nord Theme**, **Srcery** e **Gotham**
+  - Tema apenas claro: **Sakura**
+- Botões de modo (**Automático**, **Claro** e **Escuro**) agora são desativados automaticamente conforme a disponibilidade do tema selecionado
+- Atualização sincronizada da versão para `4.3.0`
+
+## 4.2.0 - 2027-01-02 - 05:48: 3 mudanças
+- Expressões de agendamento agora permanecem no título da tarefa e são atualizadas automaticamente com o passar do tempo em Android e Web
+  - Exemplos por dias: `daqui 5 dias` → `daqui 3 dias` → `amanhã` → `hoje` → `ontem` → `há X dias`
+  - Exemplos por horas/minutos: `daqui 3 horas` → `daqui 1 hora` → `daqui 30 minutos` → `agora` → `há X min`
+  - Atualização ao vivo a cada 30 segundos em títulos visíveis, além de widgets, notificações e alertas de conflito
+- Ampliação das variantes de frases em linguagem natural (Android e Web)
+  - Novos offsets e números por extenso (`daqui 5 dias`, `em 20 dias`, `dentro de 2 horas`, `daqui meia hora`, `daqui uma hora e meia`, `daqui a pouco`, `logo mais`, `mais tarde`, `quinzena`, `bimestre`, `trimestre`, `semestre`)
+  - Novos atalhos de data/hora (`esta noite`, `hoje cedo`, `amanhã cedo`, `próxima semana`, `meio da semana/mês/ano`, `último/primeiro dia do mês/ano`, `DD-MM-YYYY`, `YYYY-MM-DD`, `às 10 e meia`, `meio-dia e meia`, `no almoço`, `fim da tarde`)
+  - Novas recorrências e exceções (`dia sim dia não`, `semana sim semana não`, `de N em N dias`, `de segunda a sábado`, `todo fds`, `dia X de todo mês`, `com exceção de`, `a não ser`, `festa junina`, `7 de setembro`)
+- Atualização sincronizada da versão para `4.2.0`
+
 ## 4.1.0 - 2027-01-02 - 04:59: 4 mudanças
 - Tarefas recorrentes atrasadas agora coexistem com a ocorrência prevista de hoje em Hoje, Agendadas, Widgets e Calendário
   - Correção no avanço de recorrência Web (`nextOccurrenceDate`) para não pular o dia de hoje ao concluir uma tarefa atrasada
