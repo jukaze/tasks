@@ -1,5 +1,16 @@
 # Changelog
 
+## 4.1.0 - 2027-01-02 - 04:59: 4 mudanças
+- Tarefas recorrentes atrasadas agora coexistem com a ocorrência prevista de hoje em Hoje, Agendadas, Widgets e Calendário
+  - Correção no avanço de recorrência Web (`nextOccurrenceDate`) para não pular o dia de hoje ao concluir uma tarefa atrasada
+  - Correção na exibição Web para não marcar ocorrências previstas como atrasadas
+  - Correção no calendário Android para projetar ocorrências de tarefas atrasadas há mais de 120 dias
+- Aba **Arquivadas** e botões/ações de arquivar renomeados para **Concluídas** / **Concluir** (seção renomeada para **HISTÓRICO**)
+  - Correção no gesto de deslizar para a direita no Android em tarefas concluídas para reabrir corretamente
+- Destaque em roxo estendido a todos os 18 feriados e datas comemorativas reconhecidos pelo app (`Quarta-feira de Cinzas`, `São João`, `Véspera de Natal` e `Réveillon` adicionados ao calendário e seletor de datas)
+  - Correção em `isHoliday` na Web para alinhar com o Android e pular apenas feriados nacionais em recorrências (5 bugs corrigidos)
+- Atualização sincronizada da versão para `4.1.0`
+
 ## 4.0.2 - 2026-12-30 - 12:32: 3 mudanças
 - Workflow atualizado para exigir e assinar o APK Release com a keystore em Base64 dos secrets do repositório
 - Suporte no `Makefile` para `STORE_PASS` e passagem segura de senha ao `apksigner` via variáveis de ambiente

@@ -49,5 +49,5 @@ Os botões de portabilidade ficam exclusivamente na página **Configurações �
 | :--- | :--- |
 | `version` | Versão do esquema (`3`) |
 | `tags` | Lista de tags criadas pelo usuário |
-| `tasks` | Lista completa de tarefas (ativas, rascunhos, arquivadas e na lixeira) |
+| `tasks` | Lista completa de tarefas (ativas, rascunhos, concluídas e na lixeira) |
 | `overdueRecurring` | Registros auxiliares de ocorrências recorrentes atrasadas |

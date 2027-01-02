@@ -2,7 +2,7 @@
 
 Aplicativo de gerenciamento de tarefas com tema **Monokai Pro** (escuro, claro e automático), agendamento em linguagem natural e sincronia visual e funcional entre **Android nativo (Java puro)** e **Web (arquivo único `index.html`)**.
 
-**Versão atual:** `4.0.2` · **Android:** API 26–35 (Java 17 puro, sem Gradle/Kotlin/WebView) · **Web:** HTML, CSS e JavaScript puros com IndexedDB
+**Versão atual:** `4.1.0` · **Android:** API 26–35 (Java 17 puro, sem Gradle/Kotlin/WebView) · **Web:** HTML, CSS e JavaScript puros com IndexedDB
 
 ---
 
@@ -12,12 +12,12 @@ Aplicativo de gerenciamento de tarefas com tema **Monokai Pro** (escuro, claro e
   - Reconhecimento automático de datas, horários, recorrência, exceções (`menos nos feriados`, `exceto sexta`), feriados nacionais e datas festivas (`no reveillon`, `no natal`), prioridades (`:1`, `:2`, `:3`) e `#tags`
   - Detecção de conflitos de horário e suporte a rascunhos
 - **Visões organizadas**
-  - **Hoje**, **Agendadas**, **Calendário**, **Rascunhos**, **Recorrentes**, **Arquivadas** e **Lixeira** (retenção de 30 dias)
+  - **Hoje**, **Agendadas**, **Calendário**, **Rascunhos**, **Recorrentes**, **Concluídas** e **Lixeira** (retenção de 30 dias)
   - Menu hambúrguer em telas menores e barra lateral fixa em tablets/desktops (`>= 720px/dp`)
 - **Calendário aprimorado**
   - Células ampliadas (`58px/dp`) com indicadores individuais por prioridade (alta, média e baixa) para até 4 tarefas
   - Badges agrupados com contagem numérica por prioridade quando o limite visual é excedido
-  - Destaque em roxo para feriados nacionais do Brasil, lista de feriados do mês e banner informativo no dia selecionado
+  - Destaque em roxo para todos os feriados e datas comemorativas reconhecidos pelo app, lista do mês e banner informativo no dia selecionado
 - **Widgets nativos para Android**
   - **Tarefas · Hoje** com progresso diário, contagem e atalho para criação rápida
   - **Tarefas · Agendadas** com próximas tarefas, datas e atrasos
@@ -124,7 +124,7 @@ A documentação completa está em [`wiki/`](wiki/Home.md):
 O workflow [`.github/workflows/build-and-deploy.yml`](.github/workflows/build-and-deploy.yml) é executado automaticamente em:
 
 - Push para `main` ou `master`
-- Push de tags no formato `v*` (ex.: `v4.0.2`)
+- Push de tags no formato `v*` (ex.: `v4.1.0`)
 - Execução manual (**Actions → Build APK, Release & GitHub Pages → Run workflow**)
 
 O que ele faz:

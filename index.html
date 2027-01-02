@@ -1403,6 +1403,12 @@
       color: var(--mono-purple);
       font-weight: 700;
     }
+    .dp-cell.holiday.today {
+      background: var(--mono-yellow-soft);
+      border-color: var(--mono-purple-border);
+      color: var(--mono-purple);
+      font-weight: 700;
+    }
     .dp-cell.selected {
       background: var(--accent-btn-bg);
       border-color: transparent;
@@ -1709,17 +1715,21 @@
           const shift = (days) => new Date(easter.getFullYear(), easter.getMonth(), easter.getDate() + days);
           add(shift(-48), "Carnaval (segunda)", "carnaval_seg", false);
           add(shift(-47), "Carnaval", "carnaval", false);
+          add(shift(-46), "Quarta-feira de Cinzas", "cinzas", false);
           add(shift(-2), "Sexta-feira Santa", "sexta_santa", true);
           add(easter, "Páscoa", "pascoa", false);
           add(new Date(year, 3, 21), "Tiradentes", "tiradentes", true);
           add(new Date(year, 4, 1), "Dia do Trabalho", "dia_trabalho", true);
           add(shift(60), "Corpus Christi", "corpus_christi", false);
+          add(new Date(year, 5, 24), "São João", "sao_joao", false);
           add(new Date(year, 8, 7), "Independência do Brasil", "independencia", true);
           add(new Date(year, 9, 12), "Nossa Senhora Aparecida", "aparecida", true);
           add(new Date(year, 10, 2), "Finados", "finados", true);
           add(new Date(year, 10, 15), "Proclamação da República", "republica", true);
           add(new Date(year, 10, 20), "Consciência Negra", "consciencia_negra", true);
+          add(new Date(year, 11, 24), "Véspera de Natal", "vespera_natal", false);
           add(new Date(year, 11, 25), "Natal", "natal", true);
+          add(new Date(year, 11, 31), "Réveillon", "reveillon", false);
           this._holidayCache[year] = map;
           return map;
         },
@@ -1729,7 +1739,8 @@
           return this.getBrazilHolidaysForYear(y).get(dateStr) || null;
         },
         isHoliday(dateStr) {
-          return Boolean(this.getHolidayInfo(dateStr));
+          const info = this.getHolidayInfo(dateStr);
+          return Boolean(info && info.isNational);
         },
         getHolidaysInMonth(year, month0) {
           const map = this.getBrazilHolidaysForYear(year);
@@ -1945,7 +1956,14 @@
           if (!rec) return null;
           const today = this.todayStr();
           let cursor = baseDateStr || today;
-          if (cursor < today) cursor = today;
+          if (cursor < today) {
+            for (let guard = 0; guard < 500; guard++) {
+              const next = this._rawNextOccurrenceDate(cursor, rec);
+              if (!next || next <= cursor) return next;
+              if (next >= today && !this.isDateExcluded(next, rec)) return next;
+              cursor = next;
+            }
+          }
           for (let guard = 0; guard < 60; guard++) {
             const next = this._rawNextOccurrenceDate(cursor, rec);
             if (!next || next <= cursor) return next;
@@ -3307,10 +3325,18 @@
             if (t.completed) { c.archived++; continue; }
             if (t.isDraft) { c.drafts++; continue; }
             if (t.recurrence) c.recurring++;
-            if (t.dueDate) c.scheduled++;
+            const hasTodayProj = Boolean(
+              t.dueDate && t.dueDate < todayStr && t.recurrence && t.recurrence.type
+              && DateUtils.doesRecurrenceMatchDate(t, todayStr)
+            );
+            if (t.dueDate) {
+              c.scheduled++;
+              if (hasTodayProj) c.scheduled++;
+            }
             const isOverdue = DateUtils.isTaskOverdue(t, now);
             const isToday = !t.dueDate || t.dueDate === todayStr || isOverdue;
             if (isToday) c.today++;
+            if (hasTodayProj) c.today++;
             if (isOverdue) c.overdue++;
           }
           return c;
@@ -4081,14 +4107,12 @@
               const ds = `${dpYear}-${DateUtils.pad2(dpMonth0 + 1)}-${DateUtils.pad2(day)}`;
               const isToday = ds === todayS;
               const isSel = ds === selDate;
-              const isHol = DateUtils.isHoliday(ds);
+              const hi = DateUtils.getHolidayInfo(ds);
+              const isHol = Boolean(hi);
               const cell = document.createElement("button");
               cell.type = "button";
-              cell.className = "dp-cell" + (isSel ? " selected" : isToday ? " today" : isHol ? " holiday" : "");
-              if (isHol) {
-                const hi = DateUtils.getHolidayInfo(ds);
-                if (hi) cell.title = hi.name;
-              }
+              cell.className = "dp-cell" + (isSel ? " selected" : "") + (!isSel && isToday ? " today" : "") + (!isSel && isHol ? " holiday" : "");
+              if (hi) cell.title = hi.name;
               cell.textContent = String(day);
               cell.addEventListener("click", () => {
                 selDate = ds;
@@ -4444,7 +4468,7 @@
             ["Feriados e exceções", "Feriados nacionais do Brasil ganham destaque no calendário e podem ser pulados em recorrências.", "var(--mono-purple)"],
             ["Prefixos rápidos", "Use ! no início para rascunho, #tag para organizar e :1 / :2 / :3 para prioridade.", "var(--mono-cyan)"],
             ["Etapas em linha", "Escreva \"1. Comprar pão, 2. Passar café\" para criar checklist instantâneo.", "var(--mono-green)"],
-            ["Gestos e JSON v3", "Deslize o card para arquivar/excluir. Dados salvos no IndexedDB com exportação JSON v3.", "var(--mono-orange)"]
+            ["Gestos e JSON v3", "Deslize o card para concluir/excluir. Dados salvos no IndexedDB com exportação JSON v3.", "var(--mono-orange)"]
           ];
           for (const [title, desc, color] of tips) {
             const card = document.createElement("div");
@@ -4480,8 +4504,8 @@
         const now = new Date();
         list.sort((a, b) => {
           if (overdueFirst) {
-            const oa = DateUtils.isTaskOverdue(a, now);
-            const ob = DateUtils.isTaskOverdue(b, now);
+            const oa = !a.isProjectedOccurrence && DateUtils.isTaskOverdue(a, now);
+            const ob = !b.isProjectedOccurrence && DateUtils.isTaskOverdue(b, now);
             if (oa !== ob) return oa ? -1 : 1;
           }
           const pa = priorityRank(a.priority);
@@ -4523,7 +4547,14 @@
               match = t.deletedAt != null;
               break;
           }
-          if (match) out.push(t);
+          if (match) {
+            out.push(t);
+            if ((category === "today" || category === "scheduled")
+              && t.dueDate && t.dueDate < today && t.recurrence && t.recurrence.type
+              && DateUtils.doesRecurrenceMatchDate(t, today)) {
+              out.push({ ...t, dueDate: today, isProjectedOccurrence: true });
+            }
+          }
         }
         if (category === "trash") {
           out.sort((a, b) => (b.deletedAt || 0) - (a.deletedAt || 0));
@@ -4728,11 +4759,11 @@
         if (!isWideSidebar) {
           const sec2 = document.createElement("div");
           sec2.className = "menu-section-label";
-          sec2.textContent = "ARQUIVO";
+          sec2.textContent = "HISTÓRICO";
           scroll.appendChild(sec2);
         }
 
-        scroll.appendChild(makeMenuItem({ id: "archived", icon: "archive", label: "Arquivadas", badge: counts.archived, color: "var(--mono-green)" }));
+        scroll.appendChild(makeMenuItem({ id: "archived", icon: "archive", label: "Concluídas", badge: counts.archived, color: "var(--mono-green)" }));
         scroll.appendChild(makeMenuItem({ id: "trash", icon: "trash", label: "Lixeira", badge: counts.trash, color: "var(--mono-red)" }));
 
         const div2 = document.createElement("div");
@@ -4806,11 +4837,11 @@
           calendar: ["Calendário", DateUtils.formatMonthYear(state.calYear, state.calMonth0)],
           drafts: ["Rascunhos", ""],
           recurring: ["Recorrentes", ""],
-          archived: ["Arquivadas", ""],
+          archived: ["Concluídas", ""],
           trash: ["Lixeira", ""],
           settings: ["Configurações", ""],
           tags: ["Gerenciar tags", ""],
-          changelog: ["Changelog", "Versão 4.0.2"]
+          changelog: ["Changelog", "Versão 4.1.0"]
         };
         return map[state.activeCategory] || ["Tarefas", ""];
       }
@@ -4892,7 +4923,7 @@
         if (advanced) {
           msg = `Próxima ocorrência: ${DateUtils.formatDateLabel(task.dueDate, task.dueTime)}`;
         } else if (task.completed) {
-          msg = "Tarefa arquivada";
+          msg = "Tarefa concluída";
         }
         showToast(msg, "Desfazer", () => {
           store.restoreSnapshot(snap);
@@ -4925,7 +4956,7 @@
 
       // ==================== TASK CARD + SWIPE GESTURES ====================
       function createTaskCard(task, tagMap, isTrash, isProjected, animDelayIndex = 0) {
-        const isOverdue = !isTrash && DateUtils.isTaskOverdue(task);
+        const isOverdue = !isTrash && !isProjected && DateUtils.isTaskOverdue(task);
         const pStyle = getPriorityStyle(task.priority);
 
         const host = document.createElement("div");
@@ -5200,7 +5231,7 @@
             if (dx > 0) {
               reveal.style.background = isTrash ? "var(--mono-cyan-soft)" : "var(--mono-green-soft)";
               leftLbl.style.color = isTrash ? "var(--mono-cyan)" : "var(--mono-green)";
-              leftLbl.textContent = isTrash ? "Restaurar" : (task.completed ? "Reabrir" : "Arquivar");
+              leftLbl.textContent = isTrash ? "Restaurar" : (task.completed ? "Reabrir" : "Concluir");
               rightLbl.textContent = "";
             } else {
               reveal.style.background = "var(--mono-red-soft)";
@@ -5285,7 +5316,7 @@
         } else {
           items.push({
             icon: "check",
-            label: task.completed ? "Reabrir tarefa" : "Concluir / Arquivar",
+            label: task.completed ? "Reabrir tarefa" : "Concluir tarefa",
             color: "var(--mono-green)",
             onClick: () => attemptToggleComplete(task.id)
           });
@@ -5485,7 +5516,7 @@
         }
 
         list.forEach((task, i) => {
-          col.appendChild(createTaskCard(task, tagMap, isTrash, false, i));
+          col.appendChild(createTaskCard(task, tagMap, isTrash, Boolean(task.isProjectedOccurrence), i));
         });
       }
 
@@ -5699,7 +5730,7 @@
           iconWrap.style.cssText = "display:inline-flex;flex-shrink:0;";
           iconWrap.innerHTML = svgIcon("calendar", 15, "var(--mono-purple)");
           const lbl = document.createElement("span");
-          lbl.textContent = `${selHoliday.name} · ${selHoliday.isNational ? "Feriado nacional" : "Feriado / Ponto facultativo"}`;
+          lbl.textContent = `${selHoliday.name} · ${selHoliday.isNational ? "Feriado nacional" : "Data comemorativa"}`;
           banner.appendChild(iconWrap);
           banner.appendChild(lbl);
           col.appendChild(banner);
@@ -5809,7 +5840,7 @@
         col.appendChild(dataCard);
 
         // 5. Sobre e Guia
-        const aboutCard = makeSettingsCard("SOBRE E GUIA", "App de tarefas com linguagem natural · Versão 4.0.2");
+        const aboutCard = makeSettingsCard("SOBRE E GUIA", "App de tarefas com linguagem natural · Versão 4.1.0");
         const guideBtn = makeChipButton("sparkles", "Abrir guia rápido", "var(--bg-input)", "var(--text-primary)", "var(--border-subtle)", () => showWelcomeDialog());
         guideBtn.style.cssText += ";width:100%;padding:10px 16px;margin-bottom:10px;";
         aboutCard.appendChild(guideBtn);
@@ -5837,6 +5868,17 @@
       }
 
       const CHANGELOG_MD = `# Changelog
+
+## 4.1.0 - 2027-01-02 - 04:59: 4 mudanças
+- Tarefas recorrentes atrasadas agora coexistem com a ocorrência prevista de hoje em Hoje, Agendadas, Widgets e Calendário
+  - Correção no avanço de recorrência Web (\`nextOccurrenceDate\`) para não pular o dia de hoje ao concluir uma tarefa atrasada
+  - Correção na exibição Web para não marcar ocorrências previstas como atrasadas
+  - Correção no calendário Android para projetar ocorrências de tarefas atrasadas há mais de 120 dias
+- Aba **Arquivadas** e botões/ações de arquivar renomeados para **Concluídas** / **Concluir** (seção renomeada para **HISTÓRICO**)
+  - Correção no gesto de deslizar para a direita no Android em tarefas concluídas para reabrir corretamente
+- Destaque em roxo estendido a todos os 18 feriados e datas comemorativas reconhecidos pelo app (\`Quarta-feira de Cinzas\`, \`São João\`, \`Véspera de Natal\` e \`Réveillon\` adicionados ao calendário e seletor de datas)
+  - Correção em \`isHoliday\` na Web para alinhar com o Android e pular apenas feriados nacionais em recorrências (5 bugs corrigidos)
+- Atualização sincronizada da versão para \`4.1.0\`
 
 ## 4.0.2 - 2026-12-30 - 12:32: 3 mudanças
 - Workflow atualizado para exigir e assinar o APK Release com a keystore em Base64 dos secrets do repositório
@@ -5978,7 +6020,7 @@
             const verPill = document.createElement("span");
             verPill.style.cssText = "font-size:11.5px;font-weight:700;padding:4px 10px;border-radius:99px;background:var(--mono-yellow-soft);color:var(--mono-yellow);border:1px solid var(--mono-yellow-border);";
             const topVerMatch = String(mdText || "").match(/##\s+([0-9]+\.[0-9]+\.[0-9]+)/);
-            verPill.textContent = topVerMatch ? "v" + topVerMatch[1] : "v4.0.2";
+            verPill.textContent = topVerMatch ? "v" + topVerMatch[1] : "v4.1.0";
             hdrRow.appendChild(h1);
             hdrRow.appendChild(verPill);
             container.appendChild(hdrRow);

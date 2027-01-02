@@ -658,6 +658,16 @@ public final class Tarefas {
             return cal != null ? getDow(cal) : 0;
         }
 
+        static long daysBetween(String startDateStr, String endDateStr) {
+            Calendar a = parseDateCal(startDateStr);
+            Calendar b = parseDateCal(endDateStr);
+            if (a == null || b == null) return 0;
+            a.set(Calendar.HOUR_OF_DAY, 12);
+            b.set(Calendar.HOUR_OF_DAY, 12);
+            long diffMs = b.getTimeInMillis() - a.getTimeInMillis();
+            return Math.round(diffMs / (24.0 * 60.0 * 60.0 * 1000.0));
+        }
+
         static int daysInMonth(int year, int month0) {
             Calendar c = Calendar.getInstance();
             c.set(year, month0, 1, 0, 0, 0);
@@ -770,21 +780,26 @@ public final class Tarefas {
             map.put(y + "-01-01", new HolidayInfo(y + "-01-01", "Confraternização Universal", true, "ano_novo"));
             String carnSeg = addDays(easter, -48);
             String carnTer = addDays(easter, -47);
+            String cinzas = addDays(easter, -46);
             String sextaSanta = addDays(easter, -2);
             String corpus = addDays(easter, 60);
             map.put(carnSeg, new HolidayInfo(carnSeg, "Carnaval (Segunda)", false, "carnaval_seg"));
             map.put(carnTer, new HolidayInfo(carnTer, "Carnaval", false, "carnaval"));
+            map.put(cinzas, new HolidayInfo(cinzas, "Quarta-feira de Cinzas", false, "cinzas"));
             map.put(sextaSanta, new HolidayInfo(sextaSanta, "Sexta-feira Santa", true, "sexta_santa"));
             map.put(easter, new HolidayInfo(easter, "Páscoa", false, "pascoa"));
             map.put(y + "-04-21", new HolidayInfo(y + "-04-21", "Tiradentes", true, "tiradentes"));
             map.put(y + "-05-01", new HolidayInfo(y + "-05-01", "Dia do Trabalho", true, "dia_trabalho"));
             map.put(corpus, new HolidayInfo(corpus, "Corpus Christi", false, "corpus_christi"));
+            map.put(y + "-06-24", new HolidayInfo(y + "-06-24", "São João", false, "sao_joao"));
             map.put(y + "-09-07", new HolidayInfo(y + "-09-07", "Independência do Brasil", true, "independencia"));
             map.put(y + "-10-12", new HolidayInfo(y + "-10-12", "Nossa Sra. Aparecida", true, "aparecida"));
             map.put(y + "-11-02", new HolidayInfo(y + "-11-02", "Finados", true, "finados"));
             map.put(y + "-11-15", new HolidayInfo(y + "-11-15", "Proclamação da República", true, "republica"));
             map.put(y + "-11-20", new HolidayInfo(y + "-11-20", "Consciência Negra", true, "consciencia_negra"));
+            map.put(y + "-12-24", new HolidayInfo(y + "-12-24", "Véspera de Natal", false, "vespera_natal"));
             map.put(y + "-12-25", new HolidayInfo(y + "-12-25", "Natal", true, "natal"));
+            map.put(y + "-12-31", new HolidayInfo(y + "-12-31", "Réveillon", false, "reveillon"));
             HOLIDAY_CACHE.put(year, map);
             return map;
         }
@@ -975,6 +990,76 @@ public final class Tarefas {
                 guard++;
             }
             return cand != null ? cand : base;
+        }
+
+        static boolean doesRecurrenceMatchDate(TaskItem task, String targetDateStr) {
+            if (task == null || task.recurrence == null || task.recurrence.type == null
+                || task.recurrence.type.isEmpty() || targetDateStr == null || task.dueDate == null) {
+                return false;
+            }
+            if (targetDateStr.compareTo(task.dueDate) < 0) return false;
+            Calendar bCal = parseDateCal(task.dueDate);
+            Calendar tCal = parseDateCal(targetDateStr);
+            if (bCal == null || tCal == null) return false;
+
+            RecurrenceSpec rec = task.recurrence;
+            if (isDateExcluded(targetDateStr, rec)) return false;
+            int iv = Math.max(1, rec.interval);
+            int dow = getDow(tCal);
+
+            switch (rec.type) {
+                case "daily":
+                    return true;
+                case "every_n_days": {
+                    long diff = daysBetween(task.dueDate, targetDateStr);
+                    return diff >= 0 && diff % iv == 0;
+                }
+                case "weekdays":
+                    return dow >= 1 && dow <= 5;
+                case "weekends":
+                    return dow == 0 || dow == 6;
+                case "weekly": {
+                    int targetDow = rec.weekday != null ? rec.weekday : getDow(bCal);
+                    return dow == targetDow;
+                }
+                case "every_n_weeks": {
+                    int targetDow = rec.weekday != null ? rec.weekday : getDow(bCal);
+                    if (dow != targetDow) return false;
+                    long diff = daysBetween(task.dueDate, targetDateStr);
+                    return diff >= 0 && (diff / 7) % iv == 0;
+                }
+                case "custom_weekdays":
+                    return rec.days != null && rec.days.contains(dow);
+                case "monthly":
+                case "every_n_months": {
+                    int step = "every_n_months".equals(rec.type) ? iv : 1;
+                    int monthDiff = (tCal.get(Calendar.YEAR) - bCal.get(Calendar.YEAR)) * 12
+                        + (tCal.get(Calendar.MONTH) - bCal.get(Calendar.MONTH));
+                    if (monthDiff < 0 || monthDiff % step != 0) return false;
+                    int maxD = daysInMonth(tCal.get(Calendar.YEAR), tCal.get(Calendar.MONTH));
+                    if ("month_end".equals(rec.anchor)) return tCal.get(Calendar.DAY_OF_MONTH) == maxD;
+                    int dom = "month_start".equals(rec.anchor) ? 1
+                        : (rec.dayOfMonth != null ? rec.dayOfMonth : bCal.get(Calendar.DAY_OF_MONTH));
+                    return tCal.get(Calendar.DAY_OF_MONTH) == Math.min(dom, maxD);
+                }
+                case "yearly": {
+                    int ty = tCal.get(Calendar.YEAR);
+                    int yDiff = ty - bCal.get(Calendar.YEAR);
+                    if (yDiff < 0) return false;
+                    if (rec.holidayKey != null && !rec.holidayKey.isEmpty()) {
+                        return targetDateStr.equals(getNamedDateForYear(rec.holidayKey, ty));
+                    }
+                    if ("year_end".equals(rec.anchor)) return tCal.get(Calendar.MONTH) == 11 && tCal.get(Calendar.DAY_OF_MONTH) == 31;
+                    if ("year_start".equals(rec.anchor)) return tCal.get(Calendar.MONTH) == 0 && tCal.get(Calendar.DAY_OF_MONTH) == 1;
+                    int mo = rec.month != null ? rec.month : bCal.get(Calendar.MONTH);
+                    int day = rec.dayOfMonth != null ? rec.dayOfMonth : bCal.get(Calendar.DAY_OF_MONTH);
+                    if (tCal.get(Calendar.MONTH) != mo) return false;
+                    int maxD = daysInMonth(ty, mo);
+                    return tCal.get(Calendar.DAY_OF_MONTH) == Math.min(day, maxD);
+                }
+                default:
+                    return false;
+            }
         }
 
         static String getRecurrenceLabel(RecurrenceSpec rec) {
@@ -2815,8 +2900,8 @@ public final class Tarefas {
             final Calendar now = Calendar.getInstance();
             Collections.sort(list, (a, b) -> {
                 if (overdueFirst) {
-                    boolean oa = DateUtils.isTaskOverdue(a, now);
-                    boolean ob = DateUtils.isTaskOverdue(b, now);
+                    boolean oa = !a.isProjectedOccurrence && DateUtils.isTaskOverdue(a, now);
+                    boolean ob = !b.isProjectedOccurrence && DateUtils.isTaskOverdue(b, now);
                     if (oa != ob) return oa ? -1 : 1;
                 }
                 int pa = priorityRank(a.priority);
@@ -2864,7 +2949,18 @@ public final class Tarefas {
                             match = t.deletedAt != null;
                             break;
                     }
-                    if (match) out.add(t);
+                    if (match) {
+                        out.add(t);
+                        if (("today".equals(category) || "scheduled".equals(category))
+                            && t.dueDate != null && t.dueDate.compareTo(today) < 0
+                            && t.recurrence != null && t.recurrence.type != null && !t.recurrence.type.isEmpty()
+                            && DateUtils.doesRecurrenceMatchDate(t, today)) {
+                            TaskItem proj = t.copy();
+                            proj.dueDate = today;
+                            proj.isProjectedOccurrence = true;
+                            out.add(proj);
+                        }
+                    }
                 }
             }
             if ("trash".equals(category)) {
@@ -2911,8 +3007,15 @@ public final class Tarefas {
                         c.drafts++;
                         continue;
                     }
+                    boolean hasTodayProj = t.dueDate != null && t.dueDate.compareTo(today) < 0
+                        && t.recurrence != null && t.recurrence.type != null && !t.recurrence.type.isEmpty()
+                        && DateUtils.doesRecurrenceMatchDate(t, today);
                     if (t.dueDate == null || t.dueDate.compareTo(today) <= 0) c.today++;
-                    if (t.dueDate != null) c.scheduled++;
+                    if (hasTodayProj) c.today++;
+                    if (t.dueDate != null) {
+                        c.scheduled++;
+                        if (hasTodayProj) c.scheduled++;
+                    }
                     if (t.recurrence != null && t.recurrence.type != null && !t.recurrence.type.isEmpty()) c.recurring++;
                     if (DateUtils.isTaskOverdue(t, now)) c.overdue++;
                 }
@@ -2951,18 +3054,19 @@ public final class Tarefas {
                     if (!baseExcluded) addToDateMap(map, t.dueDate, t);
                     if (!t.completed && t.recurrence != null && t.recurrence.type != null && !t.recurrence.type.isEmpty()
                         && rangeEnd != null) {
-                        String cursor = t.dueDate;
+                        String startCursor = (rangeStart != null && rangeStart.compareTo(t.dueDate) > 0)
+                            ? rangeStart
+                            : DateUtils.addDays(t.dueDate, 1);
+                        String cur = startCursor;
                         int guard = 0;
-                        while (guard < 120) {
-                            String next = DateUtils.nextOccurrenceDate(cursor, t.recurrence);
-                            if (next == null || next.compareTo(cursor) <= 0 || next.compareTo(rangeEnd) > 0) break;
-                            if (rangeStart == null || next.compareTo(rangeStart) >= 0) {
+                        while (guard < 60 && cur.compareTo(rangeEnd) <= 0) {
+                            if (cur.compareTo(t.dueDate) > 0 && DateUtils.doesRecurrenceMatchDate(t, cur)) {
                                 TaskItem proj = t.copy();
-                                proj.dueDate = next;
+                                proj.dueDate = cur;
                                 proj.isProjectedOccurrence = true;
-                                addToDateMap(map, next, proj);
+                                addToDateMap(map, cur, proj);
                             }
-                            cursor = next;
+                            cur = DateUtils.addDays(cur, 1);
                             guard++;
                         }
                     }
@@ -3397,7 +3501,7 @@ public final class Tarefas {
             Calendar now = Calendar.getInstance();
             int overdueCount = 0;
             for (TaskItem t : items) {
-                if (DateUtils.isTaskOverdue(t, now)) overdueCount++;
+                if (!t.isProjectedOccurrence && DateUtils.isTaskOverdue(t, now)) overdueCount++;
             }
 
             boolean isToday = "today".equals(category);
@@ -3604,7 +3708,7 @@ public final class Tarefas {
             TaskItem t = items.get(position);
             Calendar now = Calendar.getInstance();
             String todayStr = DateUtils.toDateStr(now);
-            boolean overdue = DateUtils.isTaskOverdue(t, now);
+            boolean overdue = !t.isProjectedOccurrence && DateUtils.isTaskOverdue(t, now);
             int prioColor = pal.priorityColor(t.priority);
 
             RemoteViews row = new RemoteViews(ctx.getPackageName(), R.layout.widget_task_item);
@@ -3625,6 +3729,11 @@ public final class Tarefas {
                 int s = meta.length();
                 meta.append(oLbl);
                 meta.setSpan(new ForegroundColorSpan(pal.monoRed), s, meta.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                meta.setSpan(new StyleSpan(Typeface.BOLD), s, meta.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            } else if (t.isProjectedOccurrence) {
+                int s = meta.length();
+                meta.append("Prevista");
+                meta.setSpan(new ForegroundColorSpan(pal.monoPurple), s, meta.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 meta.setSpan(new StyleSpan(Typeface.BOLD), s, meta.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             }
 
@@ -4721,15 +4830,15 @@ public final class Tarefas {
                     clp.setMargins(UiHelper.dp(ctx, 2), UiHelper.dp(ctx, 2), UiHelper.dp(ctx, 2), UiHelper.dp(ctx, 2));
 
                     int bg = isSel ? pal.accentBtnBg : (day.isToday ? pal.monoYellowSoft : (isHol ? pal.monoPurpleSoft : Color.TRANSPARENT));
-                    int border = isSel ? Color.TRANSPARENT : (day.isToday ? pal.monoYellowBorder : (isHol ? pal.monoPurpleBorder : Color.TRANSPARENT));
+                    int border = isSel ? Color.TRANSPARENT : (isHol ? pal.monoPurpleBorder : (day.isToday ? pal.monoYellowBorder : Color.TRANSPARENT));
                     cell.setBackground(UiHelper.makeRipple(bg, border, border != Color.TRANSPARENT ? UiHelper.dp(ctx, 1) : 0, UiHelper.dp(ctx, 12), pal));
-                    if (isHol) cell.setContentDescription(hInfo.name + (hInfo.isNational ? " (Feriado nacional)" : " (Ponto facultativo)"));
+                    if (isHol) cell.setContentDescription(hInfo.name + (hInfo.isNational ? " (Feriado nacional)" : " (Data comemorativa)"));
 
                     TextView num = new TextView(ctx);
                     num.setText(String.valueOf(day.dayNumber));
                     num.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
                     num.setTypeface(Typeface.create(Typeface.DEFAULT, (isSel || day.isToday || isHol) ? Typeface.BOLD : Typeface.NORMAL));
-                    int fg = isSel ? pal.accentBtnFg : (day.isToday ? pal.monoYellow : (isHol ? pal.monoPurple : (day.isCurrentMonth ? pal.textPrimary : pal.textDim)));
+                    int fg = isSel ? pal.accentBtnFg : (isHol ? pal.monoPurple : (day.isToday ? pal.monoYellow : (day.isCurrentMonth ? pal.textPrimary : pal.textDim)));
                     num.setTextColor(fg);
                     num.setGravity(Gravity.CENTER);
                     cell.addView(num, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -5753,7 +5862,7 @@ public final class Tarefas {
                 {"Agendamento natural", "Digite \"Reunião amanhã às 14h\", \"Ir à praia no reveillon\" ou \"toda seg, qua e sex, menos nos feriados\".", String.valueOf(pal.monoYellow)},
                 {"Feriados e exceções", "Feriados nacionais do Brasil ganham destaque roxo no calendário e podem ser ignorados em recorrências.", String.valueOf(pal.monoPurple)},
                 {"Prefixos rápidos", "Use ! no início para rascunho, #tag para organizar e :1 / :2 / :3 para prioridade.", String.valueOf(pal.monoCyan)},
-                {"Etapas e gestos", "Escreva \"1. Comprar pão, 2. Passar café\" e deslize cards para arquivar ou enviar à lixeira.", String.valueOf(pal.monoGreen)},
+                {"Etapas e gestos", "Escreva \"1. Comprar pão, 2. Passar café\" e deslize cards para concluir ou enviar à lixeira.", String.valueOf(pal.monoGreen)},
                 {"Backup automático + JSON", "Seus dados sincronizam via Android Backup e podem ser exportados em JSON v3.", String.valueOf(pal.monoOrange)}
             };
 
@@ -6801,9 +6910,9 @@ public final class Tarefas {
 
             // Group 2: Organização & Manutenção
             if (isDrawer) {
-                addMenuSectionLabel(inner, "ARQUIVO");
+                addMenuSectionLabel(inner, "HISTÓRICO");
             }
-            addMenuItem(inner, "archived", "Arquivadas", "archive", pal.textSecondary, counts.archived, isDrawer);
+            addMenuItem(inner, "archived", "Concluídas", "archive", pal.textSecondary, counts.archived, isDrawer);
             addMenuItem(inner, "trash", "Lixeira", "trash", pal.monoRed, counts.trash, isDrawer);
 
             addMenuDivider(inner);
@@ -7134,13 +7243,13 @@ public final class Tarefas {
                     break;
                 case "drafts": title = "Rascunhos"; break;
                 case "recurring": title = "Recorrentes"; break;
-                case "archived": title = "Arquivadas"; break;
+                case "archived": title = "Concluídas"; break;
                 case "trash": title = "Lixeira"; break;
                 case "settings": title = "Configurações"; break;
                 case "tags": title = "Gerenciar tags"; break;
                 case "changelog":
                     title = "Changelog";
-                    sub = "Versão 4.0.2";
+                    sub = "Versão 4.1.0";
                     break;
                 default: title = "Tarefas"; break;
             }
@@ -7363,7 +7472,7 @@ public final class Tarefas {
                 case "scheduled": return makeEmptyState("calendar", "Nenhuma tarefa agendada", "Agende usando datas naturais como \"amanhã 14h\" ou \"sexta\".");
                 case "drafts": return makeEmptyState("fileText", "Nenhum rascunho", "Comece uma tarefa com ! para guardá-la em rascunhos.");
                 case "recurring": return makeEmptyState("repeat", "Sem tarefas recorrentes", "Experimente \"todo dia\", \"dias úteis\" ou \"toda segunda e quarta\".");
-                case "archived": return makeEmptyState("archive", "Nenhuma tarefa arquivada", "Conclua tarefas ou deslize um card para a direita para arquivar.");
+                case "archived": return makeEmptyState("archive", "Nenhuma tarefa concluída", "Conclua tarefas tocando no círculo ou deslizando um card para a direita.");
                 case "trash": return makeEmptyState("trash", "Lixeira vazia", "Tarefas excluídas ficam aqui por 30 dias antes da remoção definitiva.");
                 default: return makeEmptyState("check", "Sem tarefas", "");
             }
@@ -7422,7 +7531,7 @@ public final class Tarefas {
             revealBg.setVisibility(View.INVISIBLE);
 
             TextView leftActionTv = new TextView(this);
-            leftActionTv.setText(isTrash ? "Restaurar" : "Arquivar");
+            leftActionTv.setText(isTrash ? "Restaurar" : (task.completed ? "Reabrir" : "Concluir"));
             leftActionTv.setTextColor(pal.monoGreen);
             leftActionTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
             leftActionTv.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
@@ -7703,9 +7812,25 @@ public final class Tarefas {
                                             if (isTrash) {
                                                 store.restoreTask(this, task.id);
                                                 showToast("Tarefa restaurada.", null, null);
+                                            } else if (task.completed) {
+                                                store.toggleComplete(this, task.id, false);
+                                                showToast("Tarefa reaberta.", "Desfazer", () -> {
+                                                    store.restoreSnapshot(this, beforeArchive);
+                                                    renderAll();
+                                                });
+                                            } else if (task.recurrence != null && task.recurrence.type != null && !task.recurrence.type.isEmpty()) {
+                                                store.toggleComplete(this, task.id, false);
+                                                TaskItem updated = store.getTaskById(task.id);
+                                                String msg = updated != null
+                                                    ? "Próxima ocorrência: " + DateUtils.formatDateLabel(updated.dueDate, updated.dueTime)
+                                                    : "Avançada para próxima ocorrência";
+                                                showToast(msg, "Desfazer", () -> {
+                                                    store.restoreSnapshot(this, beforeArchive);
+                                                    renderAll();
+                                                });
                                             } else {
                                                 store.archiveTask(this, task.id, false);
-                                                showToast("Tarefa arquivada.", "Desfazer", () -> {
+                                                showToast("Tarefa concluída.", "Desfazer", () -> {
                                                     store.restoreSnapshot(this, beforeArchive);
                                                     renderAll();
                                                 });
@@ -7793,7 +7918,7 @@ public final class Tarefas {
                 entries.add(new DropdownEntry("priority", "Prioridade", "flag", pal.priorityColor(task.priority), false));
                 entries.add(new DropdownEntry("tags", "Tags", "tag", pal.monoPurple, false));
                 entries.add(new DropdownEntry("steps", "Etapas", "listChecks", pal.monoCyan, false));
-                entries.add(new DropdownEntry("archive", task.completed ? "Reabrir" : "Arquivar", "archive", pal.monoGreen, false));
+                entries.add(new DropdownEntry("archive", task.completed ? "Reabrir" : "Concluir", "archive", pal.monoGreen, false));
                 entries.add(new DropdownEntry("trash", "Mover para lixeira", "trash", pal.monoRed, false));
             } else {
                 entries.add(new DropdownEntry("restore", "Restaurar", "rotateCcw", pal.monoGreen, false));
@@ -8024,15 +8149,15 @@ public final class Tarefas {
                     cell.setGravity(Gravity.CENTER_HORIZONTAL);
                     cell.setPadding(UiHelper.dp(this, 2), UiHelper.dp(this, 5), UiHelper.dp(this, 2), UiHelper.dp(this, 4));
                     int bg = isSel ? pal.accentBtnBg : (day.isToday ? pal.monoYellowSoft : (isHol ? pal.monoPurpleSoft : Color.TRANSPARENT));
-                    int bd = isSel ? Color.TRANSPARENT : (day.isToday ? pal.monoYellowBorder : (isHol ? pal.monoPurpleBorder : Color.TRANSPARENT));
+                    int bd = isSel ? Color.TRANSPARENT : (isHol ? pal.monoPurpleBorder : (day.isToday ? pal.monoYellowBorder : Color.TRANSPARENT));
                     cell.setBackground(UiHelper.makeRipple(bg, bd, bd != Color.TRANSPARENT ? UiHelper.dp(this, 1) : 0, UiHelper.dp(this, 14), pal));
-                    if (isHol) cell.setContentDescription(hInfo.name + (hInfo.isNational ? " (Feriado nacional)" : " (Ponto facultativo)"));
+                    if (isHol) cell.setContentDescription(hInfo.name + (hInfo.isNational ? " (Feriado nacional)" : " (Data comemorativa)"));
 
                     TextView num = new TextView(this);
                     num.setText(String.valueOf(day.dayNumber));
                     num.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
                     num.setTypeface(Typeface.create(Typeface.DEFAULT, (isSel || day.isToday || isHol) ? Typeface.BOLD : Typeface.NORMAL));
-                    num.setTextColor(isSel ? pal.accentBtnFg : (day.isToday ? pal.monoYellow : (isHol ? pal.monoPurple : (day.isCurrentMonth ? pal.textPrimary : pal.textDim))));
+                    num.setTextColor(isSel ? pal.accentBtnFg : (isHol ? pal.monoPurple : (day.isToday ? pal.monoYellow : (day.isCurrentMonth ? pal.textPrimary : pal.textDim))));
                     num.setGravity(Gravity.CENTER);
                     LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                     nlp.bottomMargin = UiHelper.dp(this, 3);
@@ -8372,7 +8497,7 @@ public final class Tarefas {
             addSettingsCardMargin(col, dataCard);
 
             // 5. Ajuda & Sobre
-            LinearLayout aboutCard = makeSettingsCard("SOBRE E GUIA", "App de tarefas com linguagem natural · Versão 4.0.2");
+            LinearLayout aboutCard = makeSettingsCard("SOBRE E GUIA", "App de tarefas com linguagem natural · Versão 4.1.0");
             LinearLayout guideBtn = UiHelper.makeChipButton(this, pal, "sparkles", "Abrir guia rápido",
                 pal.bgInput, pal.textPrimary, pal.borderSubtle, () -> ModalDialogs.showWelcomeDialog(this, pal, null));
             guideBtn.setGravity(Gravity.CENTER);
@@ -8414,6 +8539,16 @@ public final class Tarefas {
 
         private static final String CHANGELOG_MD =
             "# Changelog\n\n"
+            + "## 4.1.0 - 2027-01-02 - 04:59: 4 mudanças\n"
+            + "- Tarefas recorrentes atrasadas agora coexistem com a ocorrência prevista de hoje em Hoje, Agendadas, Widgets e Calendário\n"
+            + "  - Correção no avanço de recorrência Web (`nextOccurrenceDate`) para não pular o dia de hoje ao concluir uma tarefa atrasada\n"
+            + "  - Correção na exibição Web para não marcar ocorrências previstas como atrasadas\n"
+            + "  - Correção no calendário Android para projetar ocorrências de tarefas atrasadas há mais de 120 dias\n"
+            + "- Aba **Arquivadas** e botões/ações de arquivar renomeados para **Concluídas** / **Concluir** (seção renomeada para **HISTÓRICO**)\n"
+            + "  - Correção no gesto de deslizar para a direita no Android em tarefas concluídas para reabrir corretamente\n"
+            + "- Destaque em roxo estendido a todos os 18 feriados e datas comemorativas reconhecidos pelo app (`Quarta-feira de Cinzas`, `São João`, `Véspera de Natal` e `Réveillon` adicionados ao calendário e seletor de datas)\n"
+            + "  - Correção em `isHoliday` na Web para alinhar com o Android e pular apenas feriados nacionais em recorrências (5 bugs corrigidos)\n"
+            + "- Atualização sincronizada da versão para `4.1.0`\n\n"
             + "## 4.0.2 - 2026-12-30 - 12:32: 3 mudanças\n"
             + "- Workflow atualizado para exigir e assinar o APK Release com a keystore em Base64 dos secrets do repositório\n"
             + "- Suporte no `Makefile` para `STORE_PASS` e passagem segura de senha ao `apksigner` via variáveis de ambiente\n"
@@ -8561,7 +8696,7 @@ public final class Tarefas {
                     hdrRow.addView(h1, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
                     TextView verPill = new TextView(this);
-                    String topVer = "v4.0.2";
+                    String topVer = "v4.1.0";
                     for (String l : lines) {
                         if (l.trim().startsWith("## ")) {
                             String s = l.trim().substring(3).trim();
